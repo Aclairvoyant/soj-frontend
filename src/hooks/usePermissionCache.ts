@@ -1,5 +1,5 @@
 import { ref, reactive, computed, watch, nextTick, readonly, type Ref, type ComputedRef } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores'
 import { Service } from '../../generated'
 import type {
   UserPermissionVO,
@@ -65,7 +65,7 @@ export interface UsePermissionCacheReturn {
   config: CacheConfig
 
   // 缓存操作方法
-  getUserPermissions: (userId: string, forceRefresh?: boolean) => Promise<UserPermissionVO | null>
+  getUserPermissions: (userId: string | number, forceRefresh?: boolean) => Promise<UserPermissionVO | null>
   getModuleList: (forceRefresh?: boolean) => Promise<PermissionModuleVO[]>
   getModuleActions: (moduleId: number, forceRefresh?: boolean) => Promise<PermissionActionVO[]>
   clearCache: (cacheType?: CacheType | null) => void
@@ -84,7 +84,7 @@ export interface UsePermissionCacheReturn {
 }
 
 export function usePermissionCache(): UsePermissionCacheReturn {
-  const store = useStore()
+  const userStore = useUserStore()
 
   // 缓存状态
   const cache = reactive<CacheState>({
@@ -108,10 +108,10 @@ export function usePermissionCache(): UsePermissionCacheReturn {
   // 状态管理
   const loading = ref<boolean>(false)
   const error = ref<string | null>(null)
-  const autoRefreshTimer = ref<NodeJS.Timeout | null>(null)
+  const autoRefreshTimer = ref<ReturnType<typeof setInterval> | null>(null)
 
   // 获取当前登录用户
-  const currentUser = computed(() => store.state.user.loginUser)
+  const currentUser = computed(() => userStore.loginUser)
 
   /**
    * 获取用户权限信息（带缓存）
@@ -119,8 +119,8 @@ export function usePermissionCache(): UsePermissionCacheReturn {
    * @param forceRefresh - 是否强制刷新
    * @returns 用户权限信息
    */
-  const getUserPermissions = async (userId: string, forceRefresh: boolean = false): Promise<UserPermissionVO | null> => {
-    const cacheKey = userId
+  const getUserPermissions = async (userId: string | number, forceRefresh = false): Promise<UserPermissionVO | null> => {
+    const cacheKey = String(userId)
     const cached = cache.users.get(cacheKey)
 
     // 检查缓存有效性
@@ -165,7 +165,7 @@ export function usePermissionCache(): UsePermissionCacheReturn {
    * @param forceRefresh - 是否强制刷新
    * @returns 权限模块列表
    */
-  const getModuleList = async (forceRefresh: boolean = false): Promise<PermissionModuleVO[]> => {
+  const getModuleList = async (forceRefresh = false): Promise<PermissionModuleVO[]> => {
     // 检查缓存有效性
     if (cache.modules && !forceRefresh && !isCacheExpired(cache.modules, config.moduleCacheExpire)) {
       return cache.modules.data
@@ -206,7 +206,7 @@ export function usePermissionCache(): UsePermissionCacheReturn {
    * @param forceRefresh - 是否强制刷新
    * @returns 模块操作列表
    */
-  const getModuleActions = async (moduleId: number, forceRefresh: boolean = false): Promise<PermissionActionVO[]> => {
+  const getModuleActions = async (moduleId: number, forceRefresh = false): Promise<PermissionActionVO[]> => {
     const cacheKey = moduleId.toString()
     const cached = cache.actions.get(cacheKey)
 

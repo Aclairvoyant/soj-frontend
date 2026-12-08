@@ -11,23 +11,26 @@
         <div class="toast-icon">
           <component :is="getIcon(notification.type)" />
         </div>
-        
+
         <div class="toast-content">
           <div class="toast-title">{{ notification.title }}</div>
-          <div class="toast-message" v-if="notification.message">
+          <div v-if="notification.message" class="toast-message">
             {{ notification.message }}
           </div>
-          <div class="toast-time">{{ formatTime(notification.timestamp) }}</div>
+          <div class="toast-time tabular-nums">
+            {{ formatTime(notification.timestamp) }}
+          </div>
         </div>
-        
+
         <div class="toast-actions">
-          <a-button
-            type="text"
-            size="small"
+          <button
+            type="button"
+            class="close-btn"
+            aria-label="关闭通知"
             @click.stop="dismissNotification(notification.id)"
           >
-            <CloseOutlined />
-          </a-button>
+            <IconClose />
+          </button>
         </div>
       </div>
     </transition-group>
@@ -35,22 +38,22 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, onMounted, onUnmounted } from "vue";
+import { useRouter } from "vue-router";
+import { messageTarget } from "@/utils/messageTarget";
 import {
-  CloseOutlined,
-  MessageOutlined,
-  NotificationOutlined,
-  WarningOutlined,
-  CheckCircleOutlined,
-  InfoCircleOutlined
-} from '@ant-design/icons-vue';
-import moment from 'moment';
+  IconClose,
+  IconMessage,
+  IconNotification,
+  IconExclamationCircle,
+  IconCheckCircle,
+  IconInfoCircle,
+} from "@arco-design/web-vue/es/icon";
+import dayjs from "@/utils/dayjs";
 
-// 通知类型定义
 interface ToastNotification {
   id: string;
-  type: 'message' | 'system' | 'success' | 'warning' | 'error' | 'info';
+  type: "message" | "system" | "success" | "warning" | "error" | "info";
   priority: number;
   title: string;
   message?: string;
@@ -62,46 +65,40 @@ interface ToastNotification {
 
 const router = useRouter();
 
-// 响应式数据
 const notifications = ref<ToastNotification[]>([]);
 const maxNotifications = 5;
 const defaultDuration = 5000;
 
-// 获取图标组件
 const getIcon = (type: string) => {
   const icons: Record<string, any> = {
-    message: MessageOutlined,
-    system: NotificationOutlined,
-    success: CheckCircleOutlined,
-    warning: WarningOutlined,
-    error: WarningOutlined,
-    info: InfoCircleOutlined
+    message: IconMessage,
+    system: IconNotification,
+    success: IconCheckCircle,
+    warning: IconExclamationCircle,
+    error: IconExclamationCircle,
+    info: IconInfoCircle,
   };
-  return icons[type] || NotificationOutlined;
+  return icons[type] || IconNotification;
 };
 
-// 格式化时间
 const formatTime = (timestamp: number): string => {
-  return moment(timestamp).fromNow();
+  return dayjs(timestamp).fromNow();
 };
 
-// 添加通知
-const addNotification = (notification: Omit<ToastNotification, 'id' | 'timestamp'>) => {
+const addNotification = (
+  notification: Omit<ToastNotification, "id" | "timestamp">
+) => {
   const newNotification: ToastNotification = {
     ...notification,
-    id: `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-    timestamp: Date.now()
+    id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
+    timestamp: Date.now(),
   };
 
-  // 添加到列表开头
   notifications.value.unshift(newNotification);
-
-  // 限制最大数量
   if (notifications.value.length > maxNotifications) {
     notifications.value = notifications.value.slice(0, maxNotifications);
   }
 
-  // 设置自动消失
   const duration = notification.duration ?? defaultDuration;
   if (duration > 0) {
     setTimeout(() => {
@@ -112,64 +109,55 @@ const addNotification = (notification: Omit<ToastNotification, 'id' | 'timestamp
   return newNotification.id;
 };
 
-// 消除通知
 const dismissNotification = (id: string) => {
-  const index = notifications.value.findIndex(n => n.id === id);
+  const index = notifications.value.findIndex((n) => n.id === id);
   if (index > -1) {
     notifications.value.splice(index, 1);
   }
 };
 
-// 清空所有通知
 const clearAllNotifications = () => {
   notifications.value = [];
 };
 
-// 处理通知点击
 const handleClick = (notification: ToastNotification) => {
-  // 如果有跳转URL，进行页面跳转
   if (notification.url) {
-    router.push(notification.url);
+    router.push(messageTarget(notification) ?? "/message/center");
   }
-  
-  // 点击后自动消除通知
   dismissNotification(notification.id);
 };
 
-// 处理WebSocket消息通知
 const handleWebSocketMessage = (message: any) => {
-  let type: ToastNotification['type'] = 'message';
-  let title = '新消息';
-  
-  // 根据消息类型设置通知样式
+  let type: ToastNotification["type"] = "message";
+  let title = "新消息";
+
   switch (message.data?.category) {
-    case 'SYSTEM':
-      type = 'system';
-      title = '系统通知';
+    case "SYSTEM":
+      type = "system";
+      title = "系统通知";
       break;
-    case 'CONTEST':
-      type = 'info';
-      title = '比赛通知';
+    case "CONTEST":
+      type = "info";
+      title = "比赛通知";
       break;
-    case 'RATING':
-      type = 'success';
-      title = '积分通知';
+    case "RATING":
+      type = "success";
+      title = "积分通知";
       break;
-    case 'JUDGE':
-      type = 'info';
-      title = '判题结果';
+    case "JUDGE":
+      type = "info";
+      title = "判题结果";
       break;
     default:
-      type = 'message';
-      title = '新消息';
+      type = "message";
+      title = "新消息";
   }
 
-  // 根据优先级设置持续时间
   let duration = defaultDuration;
   if (message.data?.priority >= 4) {
-    duration = 10000; // 紧急消息显示更久
+    duration = 10000;
   } else if (message.data?.priority >= 3) {
-    duration = 8000; // 高优先级消息显示稍久
+    duration = 8000;
   }
 
   addNotification({
@@ -179,75 +167,70 @@ const handleWebSocketMessage = (message: any) => {
     message: message.data?.content,
     duration,
     url: message.data?.url,
-    data: message.data
+    data: message.data,
   });
 };
 
-// 处理比赛相关通知
 const handleContestMessage = (message: any) => {
-  let type: ToastNotification['type'] = 'info';
-  let title = '比赛通知';
-  
+  let type: ToastNotification["type"] = "info";
+  let title = "比赛通知";
+
   switch (message.type) {
-    case 'submit_result':
-      type = message.data?.status === 'Accepted' ? 'success' : 'warning';
-      title = message.data?.status === 'Accepted' ? '提交通过' : '提交失败';
+    case "submit_result":
+      type = message.data?.status === "Accepted" ? "success" : "warning";
+      title = message.data?.status === "Accepted" ? "提交通过" : "提交未通过";
       break;
-    case 'ranking_update':
-      type = 'info';
-      title = '排名更新';
+    case "ranking_update":
+      type = "info";
+      title = "排名更新";
       break;
-    case 'contest_status_update':
-      type = 'warning';
-      title = '比赛状态更新';
+    case "contest_status_update":
+      type = "warning";
+      title = "比赛状态更新";
       break;
-    case 'contest_notification':
-      type = message.data?.priority === 'high' ? 'warning' : 'info';
-      title = '比赛公告';
+    case "contest_notification":
+      type = message.data?.priority === "high" ? "warning" : "info";
+      title = "比赛公告";
       break;
   }
 
   addNotification({
     type,
-    priority: message.data?.priority === 'high' ? 4 : 2,
+    priority: message.data?.priority === "high" ? 4 : 2,
     title: message.data?.title || title,
     message: message.data?.content || getMessage(message),
-    duration: type === 'success' ? 3000 : defaultDuration,
-    data: message.data
+    duration: type === "success" ? 3000 : defaultDuration,
+    data: message.data,
   });
 };
 
-// 根据消息类型生成提示文本
 const getMessage = (message: any): string => {
   switch (message.type) {
-    case 'submit_result':
+    case "submit_result":
       return `状态: ${message.data?.status}, 用时: ${message.data?.time}ms`;
-    case 'ranking_update':
-      return '比赛排名已更新';
-    case 'contest_status_update':
+    case "ranking_update":
+      return "比赛排名已更新";
+    case "contest_status_update":
       return `比赛状态: ${message.data?.status}`;
     default:
-      return message.data?.content || '';
+      return message.data?.content || "";
   }
 };
 
-// 暴露方法给父组件使用
 defineExpose({
   addNotification,
   dismissNotification,
   clearAllNotifications,
   handleWebSocketMessage,
-  handleContestMessage
+  handleContestMessage,
 });
 
-// 组件挂载和卸载时的处理
 onMounted(() => {
-  // 可以在这里监听全局事件
-  window.addEventListener('beforeunload', clearAllNotifications);
+  window.addEventListener("beforeunload", clearAllNotifications);
 });
 
 onUnmounted(() => {
-  window.removeEventListener('beforeunload', clearAllNotifications);
+  window.removeEventListener("beforeunload", clearAllNotifications);
   clearAllNotifications();
 });
 </script>
@@ -255,7 +238,7 @@ onUnmounted(() => {
 <style scoped lang="less">
 .notification-toast-container {
   position: fixed;
-  top: 20px;
+  top: 68px;
   right: 20px;
   z-index: 2000;
   pointer-events: none;
@@ -263,92 +246,57 @@ onUnmounted(() => {
   .toast-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
 
   .notification-toast {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    min-width: 320px;
-    max-width: 400px;
-    padding: 16px;
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    border-left: 4px solid #d9d9d9;
+    gap: 10px;
+    min-width: 300px;
+    max-width: 380px;
+    padding: 14px;
+    background-color: var(--soj-bg-surface);
+    border: 1px solid var(--soj-border);
+    border-radius: var(--soj-radius-md);
+    box-shadow: var(--soj-shadow-md);
     cursor: pointer;
     pointer-events: auto;
-    transition: all 0.3s ease;
+    transition: border-color 0.15s ease, transform 0.15s ease;
 
     &:hover {
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
-      transform: translateY(-2px);
+      border-color: var(--soj-border-strong);
+      transform: translateY(-1px);
     }
 
-    // 不同类型的颜色
-    &.type-message {
-      border-left-color: #1890ff;
-      
-      .toast-icon {
-        color: #1890ff;
-      }
+    &.type-message .toast-icon {
+      color: var(--soj-accent);
     }
 
-    &.type-system {
-      border-left-color: #52c41a;
-      
-      .toast-icon {
-        color: #52c41a;
-      }
+    &.type-system .toast-icon,
+    &.type-success .toast-icon {
+      color: var(--soj-ac);
     }
 
-    &.type-success {
-      border-left-color: #52c41a;
-      
-      .toast-icon {
-        color: #52c41a;
-      }
+    &.type-warning .toast-icon {
+      color: var(--soj-tle);
     }
 
-    &.type-warning {
-      border-left-color: #faad14;
-      
-      .toast-icon {
-        color: #faad14;
-      }
+    &.type-error .toast-icon {
+      color: var(--soj-wa);
     }
 
-    &.type-error {
-      border-left-color: #f5222d;
-      
-      .toast-icon {
-        color: #f5222d;
-      }
+    &.type-info .toast-icon {
+      color: var(--soj-ce);
     }
 
-    &.type-info {
-      border-left-color: #13c2c2;
-      
-      .toast-icon {
-        color: #13c2c2;
-      }
-    }
-
-    // 高优先级样式
     &.priority-4 {
-      border-left-width: 6px;
-      box-shadow: 0 4px 12px rgba(245, 34, 45, 0.2);
-      animation: urgent-pulse 2s infinite;
-    }
-
-    &.priority-3 {
-      border-left-width: 5px;
+      border-color: var(--soj-wa);
     }
 
     .toast-icon {
-      font-size: 18px;
-      margin-top: 2px;
+      font-size: 17px;
+      margin-top: 1px;
       flex-shrink: 0;
     }
 
@@ -357,81 +305,67 @@ onUnmounted(() => {
       min-width: 0;
 
       .toast-title {
-        font-size: 14px;
-        font-weight: 500;
-        color: #262626;
-        margin-bottom: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--soj-ink-primary);
+        margin-bottom: 3px;
         line-height: 1.4;
       }
 
       .toast-message {
         font-size: 12px;
-        color: #595959;
+        color: var(--soj-ink-secondary);
         margin-bottom: 4px;
-        line-height: 1.4;
+        line-height: 1.45;
         word-break: break-word;
       }
 
       .toast-time {
         font-size: 11px;
-        color: #8c8c8c;
+        color: var(--soj-ink-muted);
       }
     }
 
-    .toast-actions {
-      flex-shrink: 0;
+    .close-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: var(--soj-radius-sm);
+      background: transparent;
+      color: var(--soj-ink-muted);
+      cursor: pointer;
 
-      .ant-btn {
-        color: #8c8c8c;
-        
-        &:hover {
-          color: #595959;
-          background: rgba(0, 0, 0, 0.04);
-        }
+      &:hover {
+        background-color: var(--soj-bg-hover);
+        color: var(--soj-ink-primary);
       }
     }
   }
 }
 
-// 动画效果
 .toast-enter-active,
 .toast-leave-active {
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
 }
 
-.toast-enter-from {
-  opacity: 0;
-  transform: translateX(100%);
-}
-
+.toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(100%);
+  transform: translateX(24px);
 }
 
 .toast-move {
-  transition: transform 0.3s ease;
+  transition: transform 0.2s ease;
 }
 
-// 紧急消息脉动动画
-@keyframes urgent-pulse {
-  0% {
-    box-shadow: 0 4px 12px rgba(245, 34, 45, 0.2);
-  }
-  50% {
-    box-shadow: 0 4px 12px rgba(245, 34, 45, 0.4);
-  }
-  100% {
-    box-shadow: 0 4px 12px rgba(245, 34, 45, 0.2);
-  }
-}
-
-// 响应式设计
 @media (max-width: 480px) {
   .notification-toast-container {
-    left: 10px;
-    right: 10px;
-    top: 10px;
+    left: 12px;
+    right: 12px;
+    top: 64px;
 
     .notification-toast {
       min-width: auto;

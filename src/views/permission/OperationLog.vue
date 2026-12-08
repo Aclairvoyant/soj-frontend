@@ -10,13 +10,7 @@
 
       <template #extra>
         <a-space>
-          <a-button @click="handleExport('excel')">
-            <template #icon>
-              <IconDownload />
-            </template>
-            导出Excel
-          </a-button>
-          <a-button @click="handleExport('csv')">
+          <a-button @click="handleExport">
             <template #icon>
               <IconDownload />
             </template>
@@ -27,7 +21,7 @@
 
       <!-- 搜索筛选区域 -->
       <div class="search-section">
-        <a-row :gutter="16" align="middle">
+        <a-row :gutter="16" align="center">
           <a-col :span="4">
             <a-select
               v-model="searchForm.operationType"
@@ -50,7 +44,7 @@
 
           <a-col :span="4">
             <a-input
-              v-model:value="searchForm.operatorName"
+              v-model="searchForm.operatorName"
               placeholder="操作人"
               allow-clear
             >
@@ -62,7 +56,7 @@
 
           <a-col :span="4">
             <a-input
-              v-model:value="searchForm.targetName"
+              v-model="searchForm.targetName"
               placeholder="目标对象"
               allow-clear
             >
@@ -74,7 +68,7 @@
 
           <a-col :span="6">
             <a-range-picker
-              v-model:value="searchForm.timeRange"
+              v-model="searchForm.timeRange"
               :placeholder="['开始时间', '结束时间']"
               style="width: 100%"
             />
@@ -184,7 +178,7 @@
       v-model:visible="detailModalVisible"
       title="操作日志详情"
       width="900px"
-      :footer="null"
+      :footer="false"
       class="operation-detail-modal"
     >
       <div v-if="selectedLog" class="detail-container">
@@ -238,7 +232,7 @@
           </a-descriptions-item>
 
           <a-descriptions-item v-if="selectedLog.errorMessage" label="错误信息" :span="2">
-            <a-alert :message="selectedLog.errorMessage" type="error" show-icon />
+            <a-alert type="error" show-icon>{{ selectedLog.errorMessage }}</a-alert>
           </a-descriptions-item>
         </a-descriptions>
 
@@ -337,7 +331,7 @@ const searchForm = reactive({
   operationType: '',
   operatorName: '',
   targetName: '',
-  timeRange: undefined as [Dayjs, Dayjs] | undefined,
+  timeRange: undefined as string[] | undefined,
 })
 
 // 分页配置
@@ -345,9 +339,9 @@ const pagination = reactive({
   current: 1,
   pageSize: 10,
   total: 0,
-  showSizeChanger: true,
-  showQuickJumper: true,
-  showTotal: (total: number) => `共 ${total} 条记录`,
+  showPageSize: true,
+  showJumper: true,
+  showTotal: true,
 })
 
 // 表格列配置
@@ -356,7 +350,7 @@ const columns = [
     title: '操作类型',
     slotName: 'operationType',
     width: 120,
-    align: 'center',
+    align: 'center' as const,
   },
   {
     title: '操作人',
@@ -372,32 +366,32 @@ const columns = [
     title: '执行时间',
     slotName: 'executionTime',
     width: 100,
-    align: 'center',
+    align: 'center' as const,
   },
   {
     title: '操作时间',
     slotName: 'createTime',
     width: 160,
-    align: 'center',
+    align: 'center' as const,
   },
   {
     title: '状态',
     slotName: 'status',
     width: 80,
-    align: 'center',
+    align: 'center' as const,
   },
   {
     title: 'IP地址',
     slotName: 'clientIp',
     width: 140,
-    align: 'center',
+    align: 'center' as const,
   },
   {
     title: '操作',
     slotName: 'action',
     width: 100,
-    fixed: 'right',
-    align: 'center',
+    fixed: 'right' as const,
+    align: 'center' as const,
   },
 ]
 
@@ -527,11 +521,11 @@ const handleViewDetail = (log: LogData) => {
   detailModalVisible.value = true
 }
 
-const handleExport = async (format: 'excel' | 'csv') => {
+const handleExport = async () => {
   try {
     const response = await Service.exportOperationLogsUsingGet(
       pagination.current,
-      searchForm.timeRange?.[1]?.format('YYYY-MM-DD HH:mm:ss'),
+      searchForm.timeRange?.[1] ? dayjs(searchForm.timeRange[1]).format('YYYY-MM-DD HH:mm:ss') : undefined,
       undefined, // operationResult
       searchForm.operationType || undefined,
       undefined, // operatorId
@@ -539,24 +533,22 @@ const handleExport = async (format: 'excel' | 'csv') => {
       pagination.pageSize,
       undefined, // sortField
       undefined, // sortOrder
-      searchForm.timeRange?.[0]?.format('YYYY-MM-DD HH:mm:ss'),
-      searchForm.targetName || undefined,
-      format
+      searchForm.timeRange?.[0] ? dayjs(searchForm.timeRange[0]).format('YYYY-MM-DD HH:mm:ss') : undefined,
+      undefined, // targetType
+      'csv',
+      searchForm.targetName || undefined
     )
 
-    if (response.code === 200 && response.data) {
-      // 处理下载链接
-      const link = document.createElement('a')
-      link.href = response.data
-      link.download = `operation-logs-${dayjs().format('YYYY-MM-DD')}.${format}`
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-
-      Message.success(`${format.toUpperCase()}文件导出成功`)
-    } else {
-      Message.error(response.message || '导出失败')
-    }
+    if (!response.type.startsWith('text/csv')) throw new Error('未收到 CSV 文件')
+    const url = URL.createObjectURL(response)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `operation-logs-${dayjs().format('YYYY-MM-DD')}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    Message.success('CSV 文件已下载')
   } catch (error) {
     console.error('导出失败:', error)
     Message.error('导出失败')
@@ -570,7 +562,7 @@ const fetchLogList = async () => {
   try {
     const response = await Service.getOperationLogListUsingGet(
       pagination.current,
-      searchForm.timeRange?.[1]?.format('YYYY-MM-DD HH:mm:ss'),
+      searchForm.timeRange?.[1] ? dayjs(searchForm.timeRange[1]).format('YYYY-MM-DD HH:mm:ss') : undefined,
       undefined, // operationResult
       searchForm.operationType || undefined,
       undefined, // operatorId
@@ -578,7 +570,8 @@ const fetchLogList = async () => {
       pagination.pageSize,
       undefined, // sortField
       undefined, // sortOrder
-      searchForm.timeRange?.[0]?.format('YYYY-MM-DD HH:mm:ss'),
+      searchForm.timeRange?.[0] ? dayjs(searchForm.timeRange[0]).format('YYYY-MM-DD HH:mm:ss') : undefined,
+      undefined, // targetType
       searchForm.targetName || undefined
     )
 
@@ -615,10 +608,7 @@ onMounted(() => {
       font-size: 24px;
       font-weight: 600;
       color: #1d2129;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+  color: var(--soj-ink-primary);
     }
 
     p {
@@ -631,11 +621,10 @@ onMounted(() => {
   .search-section {
     margin-bottom: 20px;
     padding: 20px;
-    background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+    background: var(--soj-bg-page);
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(10px);
   }
 
   // 表格样式美化
@@ -645,7 +634,7 @@ onMounted(() => {
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
 
     .arco-table-thead {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: var(--soj-accent);
 
       .arco-table-th {
         background: transparent;
@@ -685,7 +674,7 @@ onMounted(() => {
         }
 
         &:hover .arco-table-td:first-child {
-          border-left-color: #667eea;
+          border-left-color: var(--soj-accent);
         }
       }
     }
@@ -768,7 +757,7 @@ onMounted(() => {
   // 详情模态框样式
   .operation-detail-modal {
     :deep(.arco-modal-header) {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: var(--soj-accent);
       color: white;
       border-top-left-radius: 12px;
       border-top-right-radius: 12px;
@@ -801,7 +790,7 @@ onMounted(() => {
       }
 
       :deep(.arco-descriptions-item-value) {
-        background: white;
+        background-color: var(--soj-bg-surface);
       }
     }
 

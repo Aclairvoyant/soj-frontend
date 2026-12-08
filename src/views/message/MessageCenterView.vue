@@ -5,7 +5,7 @@
       <div class="header-content">
         <div class="header-left">
           <h2>
-            <SettingOutlined />
+            <IconSettings />
             消息中心
           </h2>
           <p>管理您的所有消息通知</p>
@@ -14,13 +14,13 @@
         <div class="header-actions">
           <a-button @click="showSettingsModal = true">
             <template #icon>
-              <SettingOutlined />
+              <IconSettings />
             </template>
             推送设置
           </a-button>
           <a-button @click="refreshMessages">
             <template #icon>
-              <ReloadOutlined />
+              <IconRefresh />
             </template>
             刷新
           </a-button>
@@ -33,7 +33,7 @@
       <!-- 分类筛选 -->
       <div class="filter-section">
         <div class="filter-left">
-          <a-radio-group v-model:value="selectedCategory" @change="handleCategoryChange">
+          <a-radio-group v-model="selectedCategory" @change="handleCategoryChange">
             <a-radio value="">全部</a-radio>
             <a-radio
               v-for="(label, category) in categoryLabels"
@@ -44,14 +44,14 @@
               <a-badge
                 v-if="(unreadCount[category] || 0) > 0"
                 :count="unreadCount[category] || 0"
-                :number-style="{ backgroundColor: getCategoryColor(category) }"
+                :dot-style="{ backgroundColor: getCategoryColor(category) }"
               />
             </a-radio>
           </a-radio-group>
         </div>
         <div class="filter-right">
           <a-select
-            v-model:value="selectedStatus"
+            v-model="selectedStatus"
             style="width: 120px"
             @change="handleStatusChange"
           >
@@ -69,7 +69,7 @@
         </div>
         <div class="batch-buttons">
           <a-button size="small" @click="handleBatchRead">批量标记已读</a-button>
-          <a-button size="small" @click="handleBatchDelete" danger>批量删除</a-button>
+          <a-button size="small" status="danger" @click="handleBatchDelete">批量删除</a-button>
           <a-button size="small" @click="clearSelection">取消选择</a-button>
         </div>
       </div>
@@ -81,16 +81,16 @@
           @click="handleMarkAllRead"
           :disabled="!hasUnreadInCurrentView"
         >
-          <CheckOutlined />
+          <IconCheck />
           全部已读
         </a-button>
         <a-button
           size="small"
           @click="handleClearAll"
-          danger
+          status="danger"
           :disabled="messages.length === 0"
         >
-          <DeleteOutlined />
+          <IconDelete />
           清空消息
         </a-button>
       </div>
@@ -100,9 +100,9 @@
     <a-card title="消息列表" class="message-list-card" v-if="!loading">
       <div class="message-selector" v-if="messages.length > 0">
         <a-checkbox
-          v-model:checked="selectAll"
+          v-model="selectAll"
           :indeterminate="indeterminate"
-          @change="handleSelectAll"
+          @change="(val) => handleSelectAll(Boolean(val))"
         >
           全选
         </a-checkbox>
@@ -119,8 +119,8 @@
           class="message-wrapper"
         >
           <a-checkbox
-            v-model:checked="selectedMessages"
-            :value="message.id"
+            :model-value="message.id !== undefined && selectedMessages.includes(message.id)"
+            @change="(val) => toggleSelectMessage(message.id, Boolean(val))"
             class="message-checkbox"
           />
           <MessageItem
@@ -137,19 +137,19 @@
           v-model:current="currentPage"
           :total="totalCount"
           :page-size="pageSize"
-          :show-total="(total: number, range: [number, number]) => `第 ${range[0]}-${range[1]} 条，共 ${total} 条`"
+          show-total
           :show-jumper="totalPages > 1"
-          :show-size-changer="true"
-          :page-size-options="['10', '20', '50', '100']"
+          :show-page-size="true"
+          :page-size-options="[10, 20, 50, 100]"
           @change="onPageChange"
-          @show-size-change="onPageSizeChange"
+          @page-size-change="onPageSizeChange"
         />
       </div>
     </a-card>
 
     <!-- 加载状态 -->
     <div v-else class="loading-container">
-      <a-spin size="large" />
+      <a-spin :size="32" />
     </div>
 
     <!-- 设置弹窗 -->
@@ -162,23 +162,22 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useStore } from 'vuex';
+import { useMessageStore } from '@/stores';
 import { Message } from '@arco-design/web-vue';
 import {
-  SettingOutlined,
-  ReloadOutlined,
-  CheckOutlined,
-  DeleteOutlined
-} from '@ant-design/icons-vue';
+  IconSettings,
+  IconRefresh,
+  IconCheck,
+  IconDelete
+} from '@arco-design/web-vue/es/icon';
 import { UnifiedMessageVO } from '../../../generated/models/UnifiedMessageVO';
-import { formatMessageTime, getMessageCategoryInfo, getPriorityInfo } from '@/utils/messageUtils';
 import MessageItem from './components/MessageItem.vue';
 import MessageSettingsModal from './components/MessageSettingsModal.vue';
 
 // 使用生成的类型
 type MessageCategory = UnifiedMessageVO.categoryEnum;
 
-const store = useStore();
+const messageStore = useMessageStore();
 
 // 响应式数据
 const loading = ref(false);
@@ -189,12 +188,12 @@ const selectedMessages = ref<number[]>([]);
 const currentPage = ref(1);
 const pageSize = ref(10);
 
-// 计算属性 - 适配新的 message-optimized 模块
-const messages = computed(() => store.state.message.messages);
-const unreadCounts = computed(() => store.state.message.unreadCounts);
-const totalUnread = computed(() => store.getters['message/totalUnreadCount']);
-const totalPages = computed(() => Math.ceil(store.state.message.total / store.state.message.pageSize));
-const totalCount = computed(() => store.state.message.total || 0);
+// 计算属性 - Pinia messageStore
+const messages = computed(() => messageStore.messages);
+const unreadCounts = computed(() => messageStore.unreadCounts);
+const totalUnread = computed(() => messageStore.totalUnreadCount);
+const totalPages = computed(() => Math.ceil(messageStore.total / messageStore.pageSize));
+const totalCount = computed(() => messageStore.total || 0);
 
 // 分类标签映射 - 使用生成的分类
 const categoryLabels: Record<MessageCategory, string> = {
@@ -254,26 +253,38 @@ const getCategoryColor = (category: string): string => {
 };
 
 // 加载消息列表
+let listRequest = 0;
 const loadMessages = async () => {
+  selectedMessages.value = [];
+  const request = ++listRequest;
   try {
     loading.value = true;
-    const params: any = {
-      reset: true
+    const params: {
+      reset?: boolean;
+      category?: string;
+      pageNum?: number;
+      pageSize?: number;
+      status?: number;
+    } = {
+      reset: true,
+      pageNum: currentPage.value,
+      pageSize: pageSize.value,
     };
 
-    // 确保参数格式正确
     if (selectedCategory.value && selectedCategory.value.trim() !== '') {
       params.category = selectedCategory.value;
     }
 
-    await store.dispatch('message/loadMessages', params);
+    if (selectedStatus.value !== '' && selectedStatus.value !== undefined) {
+      params.status = Number(selectedStatus.value);
+    }
 
-    // 清除选择
-    selectedMessages.value = [];
+    await messageStore.loadMessages(params);
+
   } catch (error) {
-    Message.error('加载消息失败');
+    if (request === listRequest) Message.error('加载消息失败');
   } finally {
-    loading.value = false;
+    if (request === listRequest) loading.value = false;
   }
 };
 
@@ -281,7 +292,7 @@ const loadMessages = async () => {
 const refreshMessages = async () => {
   await Promise.all([
     loadMessages(),
-    store.dispatch('message/loadUnreadCounts')
+    messageStore.loadUnreadCounts()
   ]);
   Message.success('刷新成功');
 };
@@ -289,7 +300,8 @@ const refreshMessages = async () => {
 // 处理分类变化
 const handleCategoryChange = () => {
   currentPage.value = 1;
-  store.dispatch('message/switchCategory', selectedCategory.value);
+  messageStore.activeCategory = selectedCategory.value;
+  return loadMessages();
 };
 
 // 处理状态变化
@@ -314,6 +326,21 @@ const onPageSizeChange = (newPageSize: number) => {
 // 处理全选
 const handleSelectAll = (checked: boolean) => {
   selectAll.value = checked;
+};
+
+// 切换单条消息选中
+const toggleSelectMessage = (messageId: number | undefined, checked: boolean) => {
+  if (messageId === undefined) return;
+  if (checked) {
+    if (!selectedMessages.value.includes(messageId)) {
+      selectedMessages.value.push(messageId);
+    }
+  } else {
+    const idx = selectedMessages.value.indexOf(messageId);
+    if (idx > -1) {
+      selectedMessages.value.splice(idx, 1);
+    }
+  }
 };
 
 // 清除选择
@@ -342,9 +369,8 @@ const handleMessageDelete = (messageId: number) => {
 // 批量标记已读
 const handleBatchRead = async () => {
   try {
-    // 使用新的批量标记已读方法
     for (const messageId of selectedMessages.value) {
-      await store.dispatch('message/markAsRead', messageId);
+      await messageStore.markAsRead(messageId);
     }
     Message.success(`已标记 ${selectedMessages.value.length} 条消息为已读`);
     selectedMessages.value = [];
@@ -357,9 +383,8 @@ const handleBatchRead = async () => {
 // 批量删除
 const handleBatchDelete = async () => {
   try {
-    // 使用新的删除方法
     for (const messageId of selectedMessages.value) {
-      await store.dispatch('message/deleteMessage', messageId);
+      await messageStore.deleteMessage(messageId);
     }
     Message.success(`已删除 ${selectedMessages.value.length} 条消息`);
     selectedMessages.value = [];
@@ -378,7 +403,7 @@ const handleBatchDelete = async () => {
 const handleMarkAllRead = async () => {
   try {
     const category = selectedCategory.value as MessageCategory || undefined;
-    await store.dispatch('message/markAllAsRead', category);
+    await messageStore.markAllAsRead(category);
     Message.success('已标记全部消息为已读');
     loadMessages();
   } catch (error) {
@@ -391,9 +416,8 @@ const handleMarkAllRead = async () => {
 const handleClearAll = async () => {
   try {
     const category = selectedCategory.value as MessageCategory || undefined;
-    // todo message-optimized 模块没有 clearAllMessages action，用删除代替
-    await store.dispatch('message/deleteMessage', category);
-    Message.success('已标记所有消息为已读');
+    await messageStore.clearAllMessages(category);
+    Message.success('已清空消息');
     currentPage.value = 1;
     loadMessages();
   } catch (error) {
@@ -406,7 +430,7 @@ const handleClearAll = async () => {
 onMounted(async () => {
   await Promise.all([
     loadMessages(),
-    store.dispatch('message/loadUnreadCounts')
+    messageStore.loadUnreadCounts()
   ]);
 });
 </script>
@@ -414,11 +438,11 @@ onMounted(async () => {
 <style scoped lang="less">
 .message-center {
   padding: 24px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: var(--soj-bg-page);
   min-height: 100vh;
 
   .page-header {
-    background: white;
+    background-color: var(--soj-bg-surface);
     border-radius: 16px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
     margin-bottom: 32px;
@@ -427,7 +451,7 @@ onMounted(async () => {
 
     .header-content {
       padding: 40px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: var(--soj-accent);
       color: white;
       display: flex;
       justify-content: space-between;
@@ -441,7 +465,7 @@ onMounted(async () => {
         left: 0;
         right: 0;
         bottom: 0;
-        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="%23ffffff" opacity="0.05"/><circle cx="75" cy="75" r="1" fill="%23ffffff" opacity="0.05"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
+        background: transparent;
         opacity: 0.3;
       }
 
@@ -491,7 +515,6 @@ onMounted(async () => {
           border: 2px solid rgba(255, 255, 255, 0.2);
           color: white;
           background: rgba(255, 255, 255, 0.1);
-          backdrop-filter: blur(10px);
           transition: all 0.3s ease;
 
           &:hover {
@@ -511,7 +534,6 @@ onMounted(async () => {
     border-radius: 16px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.6);
-    backdrop-filter: blur(10px);
     background: rgba(255, 255, 255, 0.95);
     transition: all 0.3s ease;
 
@@ -529,10 +551,7 @@ onMounted(async () => {
         font-size: 20px;
         font-weight: 700;
         color: #1d2129;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
+  color: var(--soj-ink-primary);
       }
     }
   }
@@ -558,7 +577,7 @@ onMounted(async () => {
           transition: all 0.3s ease;
 
           &:hover {
-            color: #667eea;
+            color: var(--soj-accent);
           }
 
           .ant-radio {
@@ -567,13 +586,13 @@ onMounted(async () => {
               transition: all 0.3s ease;
 
               &:hover {
-                border-color: #667eea;
+                border-color: var(--soj-accent);
               }
             }
 
             &.ant-radio-checked .ant-radio-inner {
-              background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-              border-color: #667eea;
+              background: var(--soj-accent);
+              border-color: var(--soj-accent);
             }
           }
         }
@@ -592,7 +611,7 @@ onMounted(async () => {
           &:hover,
           &:focus,
           &.ant-select-focused {
-            border-color: #667eea;
+            border-color: var(--soj-accent);
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
           }
         }
@@ -637,8 +656,8 @@ onMounted(async () => {
           color: #64748b;
 
           &:hover {
-            border-color: #667eea;
-            color: #667eea;
+            border-color: var(--soj-accent);
+            color: var(--soj-accent);
             background: rgba(102, 126, 234, 0.05);
           }
         }
@@ -675,8 +694,8 @@ onMounted(async () => {
         color: #64748b;
 
         &:hover {
-          border-color: #667eea;
-          color: #667eea;
+          border-color: var(--soj-accent);
+          color: var(--soj-accent);
           background: rgba(102, 126, 234, 0.05);
         }
       }
@@ -706,13 +725,13 @@ onMounted(async () => {
           transition: all 0.3s ease;
 
           &:hover {
-            border-color: #667eea;
+            border-color: var(--soj-accent);
           }
         }
 
         &.ant-checkbox-checked .ant-checkbox-inner {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          border-color: #667eea;
+          background: var(--soj-accent);
+          border-color: var(--soj-accent);
         }
       }
     }
@@ -747,13 +766,13 @@ onMounted(async () => {
             transition: all 0.3s ease;
 
             &:hover {
-              border-color: #667eea;
+              border-color: var(--soj-accent);
             }
           }
 
           &.ant-checkbox-checked .ant-checkbox-inner {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-color: #667eea;
+            background: var(--soj-accent);
+            border-color: var(--soj-accent);
           }
         }
       }
@@ -782,13 +801,13 @@ onMounted(async () => {
         transition: all 0.3s ease;
 
         &:hover {
-          border-color: #667eea;
-          color: #667eea;
+          border-color: var(--soj-accent);
+          color: var(--soj-accent);
         }
 
         &.ant-pagination-item-active {
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          border-color: #667eea;
+          background: var(--soj-accent);
+          border-color: var(--soj-accent);
         }
       }
 
@@ -799,8 +818,8 @@ onMounted(async () => {
         transition: all 0.3s ease;
 
         &:hover {
-          border-color: #667eea;
-          color: #667eea;
+          border-color: var(--soj-accent);
+          color: var(--soj-accent);
         }
       }
 
@@ -811,7 +830,7 @@ onMounted(async () => {
           transition: all 0.3s ease;
 
           &:hover {
-            border-color: #667eea;
+            border-color: var(--soj-accent);
           }
         }
       }
@@ -826,7 +845,6 @@ onMounted(async () => {
     background: rgba(255, 255, 255, 0.95);
     border-radius: 16px;
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-    backdrop-filter: blur(10px);
   }
 
   .empty-state {

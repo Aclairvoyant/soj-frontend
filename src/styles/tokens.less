@@ -1,0 +1,136 @@
+/* SOJ Refined Competitive IDE Design System Tokens */
+
+:root {
+  /* Typography */
+  --soj-font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue",
+    sans-serif;
+  --soj-font-mono: "JetBrains Mono", "Fira Code", "SFMono-Regular", Consolas,
+    "Liberation Mono", Menlo, monospace;
+
+  /* Surface & Canvas (Light) */
+  --soj-bg-page: #f7f8fa;
+  --soj-bg-surface: #ffffff;
+  --soj-bg-subtle: #f1f5f9;
+  --soj-bg-hover: #f8fafc;
+  --soj-bg-elevated: #ffffff;
+
+  /* Borders & Hairlines */
+  --soj-border: #e5e7eb;
+  --soj-border-strong: #d1d5db;
+  --soj-border-subtle: #f1f5f9;
+
+  /* Inks */
+  --soj-ink-primary: #0f172a;
+  --soj-ink-secondary: #475569;
+  --soj-ink-muted: #64748b;
+  --soj-ink-inverse: #ffffff;
+
+  /* Brand / Accent */
+  --soj-accent: #2563eb;
+  --soj-accent-hover: #1d4ed8;
+  --soj-accent-active: #1e40af;
+  --soj-accent-soft: rgba(37, 99, 235, 0.1);
+
+  /* Semantic OJ Verdict Tokens */
+  --soj-ac: #16a34a;
+  --soj-ac-bg: rgba(22, 163, 74, 0.1);
+  --soj-wa: #dc2626;
+  --soj-wa-bg: rgba(220, 38, 38, 0.1);
+  --soj-tle: #d97706;
+  --soj-tle-bg: rgba(217, 119, 6, 0.12);
+  --soj-mle: #7c3aed;
+  --soj-mle-bg: rgba(124, 58, 237, 0.1);
+  --soj-ce: #0284c7;
+  --soj-ce-bg: rgba(2, 132, 199, 0.1);
+  --soj-re: #ea580c;
+  --soj-re-bg: rgba(234, 88, 12, 0.1);
+  --soj-pending: #64748b;
+  --soj-pending-bg: rgba(100, 116, 139, 0.12);
+
+  /* Radii & Shadows */
+  --soj-radius-sm: 6px;
+  --soj-radius-md: 8px;
+  --soj-radius-lg: 12px;
+  --soj-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --soj-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --soj-shadow-lg: 0 10px 28px rgba(15, 23, 42, 0.12);
+
+  /* Spacing & Layout */
+  --soj-header-height: 56px;
+  --soj-content-max-width: 1280px;
+
+  /* Arco Design Primary Palette Alignment (Light) */
+  --primary-6: 37, 99, 235;
+  --primary-5: 59, 130, 246;
+  --primary-7: 29, 78, 216;
+  --color-bg-1: #ffffff;
+  --color-bg-2: #ffffff;
+  --color-bg-3: #f7f8fa;
+  --color-bg-popup: #ffffff;
+  --color-text-1: #0f172a;
+  --color-text-2: #475569;
+  --color-text-3: #64748b;
+  --color-border-2: #e5e7eb;
+}
+
+body[arco-theme="dark"],
+:root[data-theme="dark"] {
+  /* Surface & Canvas (Dark) */
+  --soj-bg-page: #0d1117;
+  --soj-bg-surface: #161b22;
+  --soj-bg-subtle: #1c2128;
+  --soj-bg-hover: #21262d;
+  --soj-bg-elevated: #1c2128;
+
+  /* Borders & Hairlines */
+  --soj-border: #30363d;
+  --soj-border-strong: #484f58;
+  --soj-border-subtle: #21262d;
+
+  /* Inks */
+  --soj-ink-primary: #f1f5f9;
+  --soj-ink-secondary: #94a3b8;
+  --soj-ink-muted: #64748b;
+  --soj-ink-inverse: #0d1117;
+
+  /* Brand / Accent */
+  --soj-accent: #3b82f6;
+  --soj-accent-hover: #60a5fa;
+  --soj-accent-active: #2563eb;
+  --soj-accent-soft: rgba(59, 130, 246, 0.16);
+
+  /* Semantic OJ Verdict Tokens (Dark) */
+  --soj-ac: #22c55e;
+  --soj-ac-bg: rgba(34, 197, 94, 0.16);
+  --soj-wa: #ef4444;
+  --soj-wa-bg: rgba(239, 68, 68, 0.16);
+  --soj-tle: #f59e0b;
+  --soj-tle-bg: rgba(245, 158, 11, 0.18);
+  --soj-mle: #a78bfa;
+  --soj-mle-bg: rgba(167, 139, 250, 0.16);
+  --soj-ce: #38bdf8;
+  --soj-ce-bg: rgba(56, 189, 248, 0.16);
+  --soj-re: #fb923c;
+  --soj-re-bg: rgba(251, 146, 60, 0.16);
+  --soj-pending: #94a3b8;
+  --soj-pending-bg: rgba(148, 163, 184, 0.16);
+
+  /* Shadows */
+  --soj-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --soj-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --soj-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+
+  /* Arco Design Alignment (Dark) */
+  --primary-6: 59, 130, 246;
+  --primary-5: 96, 165, 250;
+  --primary-7: 37, 99, 235;
+  --color-bg-1: #0d1117;
+  --color-bg-2: #161b22;
+  --color-bg-3: #1c2128;
+  --color-bg-popup: #1c2128;
+  --color-text-1: #f1f5f9;
+  --color-text-2: #94a3b8;
+  --color-text-3: #64748b;
+  --color-border-2: #30363d;
+}

@@ -218,7 +218,7 @@
               </div>
               <div class="config-item">
                 <span class="config-label">内存:</span>
-                <span class="config-value">{{ parseJudgeConfig(record.judgeConfig).memoryLimit }}MB</span>
+                <span class="config-value">{{ Number(((Number(parseJudgeConfig(record.judgeConfig).memoryLimit) || 0) / 1024).toFixed(2)) }}MB</span>
               </div>
             </div>
           </template>
@@ -243,14 +243,14 @@
           <!-- 创建时间 -->
           <template #createTime="{ record }">
             <div class="create-time">
-              {{ moment(record.createTime).format("YYYY-MM-DD HH:mm:ss") }}
+              {{ dayjs(record.createTime).format("YYYY-MM-DD HH:mm:ss") }}
             </div>
           </template>
 
           <!-- 更新时间 -->
           <template #updateTime="{ record }">
             <div class="update-time">
-              {{ moment(record.updateTime).format("YYYY-MM-DD HH:mm:ss") }}
+              {{ dayjs(record.updateTime).format("YYYY-MM-DD HH:mm:ss") }}
             </div>
           </template>
 
@@ -302,9 +302,8 @@
 import { onMounted, ref, watchEffect, computed } from "vue";
 
 import message from "@arco-design/web-vue/es/message";
-import * as querystring from "querystring";
 import { useRouter } from "vue-router";
-import moment from "moment";
+import dayjs from "@/utils/dayjs";
 import {Modal} from "@arco-design/web-vue";
 import {Question, Service} from "../../../generated";
 
@@ -581,7 +580,7 @@ const doUpdate = (question: Question) => {
 .manage-question-view {
   padding: 24px;
   min-height: 100vh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: var(--soj-bg-page);
 }
 
 .page-header {

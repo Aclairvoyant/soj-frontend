@@ -3,7 +3,9 @@
 /* tslint:disable */
 /* eslint-disable */
 export type UserAddRequest = {
-    userAccount?: string;
+    userAccount: string;
+    email: string;
+    userPassword: string;
     userAvatar?: string;
     userName?: string;
     userRole?: string;

@@ -1,6 +1,7 @@
 <template>
   <div class="contest-submission-view">
     <a-spin :loading="loading" class="loading-container">
+      <a-alert v-if="submissionLinkError" type="warning">{{ submissionLinkError }}</a-alert>
       <!-- 比赛信息头部 -->
       <div class="contest-header">
         <div class="header-content">
@@ -168,22 +169,22 @@
               current: pagination.current,
               pageSize: pagination.pageSize,
               total: pagination.total,
-              showSizeChanger: true,
+              showPageSize: true,
               showTotal: true,
-              pageSizeOptions: ['10', '20', '50', '100']
+              pageSizeOptions: [10, 20, 50, 100]
             }"
             :scroll="{ x: 'max-content' }"
             @page-change="onPageChange"
             @page-size-change="onPageSizeChange"
           >
             <template #columns>
-              <a-table-column title="提交ID" data-index="id" width="100" align="center">
+              <a-table-column title="提交ID" data-index="id" :width="100" align="center">
                 <template #cell="{ record }">
                   <span class="submission-id">#{{ record.id }}</span>
                 </template>
               </a-table-column>
 
-              <a-table-column title="用户名" data-index="userName" width="150">
+              <a-table-column title="用户名" data-index="userName" :width="150">
                 <template #cell="{ record }">
                   <div class="user-info">
 <!--                    <a-avatar :size="28" class="user-avatar">-->
@@ -194,7 +195,7 @@
                 </template>
               </a-table-column>
 
-              <a-table-column title="题目" data-index="questionTitle" width="200">
+              <a-table-column title="题目" data-index="questionTitle" :width="200">
                 <template #cell="{ record }">
                   <div class="problem-info">
                     <span class="problem-label">{{ getProblemLabelById(record.questionId) }}</span>
@@ -203,7 +204,7 @@
                 </template>
               </a-table-column>
 
-              <a-table-column title="语言" data-index="language" width="100" align="center">
+              <a-table-column title="语言" data-index="language" :width="100" align="center">
                 <template #cell="{ record }">
                   <a-tag :color="getLanguageColor(record.language)">
                     {{ getLanguageName(record.language) }}
@@ -211,39 +212,39 @@
                 </template>
               </a-table-column>
 
-              <a-table-column title="状态" data-index="status" width="120" align="center">
+              <a-table-column title="状态" data-index="status" :width="120" align="center">
                 <template #cell="{ record }">
                   <a-tag :color="getStatusColor(record.status)">
-                    {{ getStatusText(record.status) }}
+                    {{ getStatusText(record.status, record.judgeInfo) }}
                   </a-tag>
                 </template>
               </a-table-column>
 
-              <a-table-column title="得分" data-index="score" width="80" align="center">
+              <a-table-column title="得分" data-index="score" :width="80" align="center">
                 <template #cell="{ record }">
                   <span class="score">{{ record.score || 0 }}</span>
                 </template>
               </a-table-column>
 
-              <a-table-column title="执行时间" width="100" align="center">
+              <a-table-column title="执行时间" :width="100" align="center">
                 <template #cell="{ record }">
                   <span class="time">{{ getExecutionTime(record.judgeInfo) }}</span>
                 </template>
               </a-table-column>
 
-              <a-table-column title="内存使用" width="100" align="center">
+              <a-table-column title="内存使用" :width="100" align="center">
                 <template #cell="{ record }">
                   <span class="memory">{{ getMemoryUsage(record.judgeInfo) }}</span>
                 </template>
               </a-table-column>
 
-              <a-table-column title="提交时间" data-index="submitTime" width="160" align="center">
+              <a-table-column title="提交时间" data-index="submitTime" :width="160" align="center">
                 <template #cell="{ record }">
                   <span class="submit-time">{{ formatDateTime(record.submitTime) }}</span>
                 </template>
               </a-table-column>
 
-              <a-table-column title="操作" width="120" align="center" fixed="right">
+              <a-table-column title="操作" :width="120" align="center" fixed="right">
                 <template #cell="{ record }">
                   <a-button
                     size="small"
@@ -305,9 +306,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { Service } from '../../../generated'
 import type { ContestVO, ContestSubmission, UserVO } from '../../../generated'
-import moment from 'moment'
+import dayjs from '@/utils/dayjs'
 import jsPDF from 'jspdf'
-import './../../utils/KaiShu-normal.js'
+import { submissionVerdict } from '@/utils/contest'
+import { useSubmissionLink } from '@/hooks/useSubmissionLink'
+import { useUserStore } from '@/stores'
 
 const route = useRoute()
 const router = useRouter()
@@ -490,9 +493,10 @@ const fetchSubmissions = async () => {
       contestId as any,
       pagination.current,
       filters.language || undefined,
-      filters.questionId ? parseInt(filters.questionId) : undefined,
+      filters.questionId || undefined,
       pagination.pageSize,
-      filters.status !== '' ? parseInt(filters.status) : undefined
+      filters.status !== '' ? parseInt(filters.status) : undefined,
+      filters.userName || undefined
     )
 
     if (response.code === 200 && response.data) {
@@ -512,15 +516,7 @@ const fetchSubmissions = async () => {
         })
       )
 
-      // 前端过滤用户名（后端不支持用户名过滤）
-      let filteredSubmissions = submissionsWithUserInfo
-      if (filters.userName) {
-        filteredSubmissions = submissionsWithUserInfo.filter(s =>
-          s.userName && s.userName.toLowerCase().includes(filters.userName.toLowerCase())
-        )
-      }
-
-      submissions.value = filteredSubmissions
+      submissions.value = submissionsWithUserInfo
       pagination.total = response.data.total || 0
       console.log(submissions.value);
     }
@@ -549,6 +545,16 @@ const viewSubmissionDetail = (submission: any) => {
   selectedSubmission.value = submission
   codeModalVisible.value = true
 }
+
+const userStore = useUserStore()
+const submissionLinkError = useSubmissionLink<ContestSubmission>(async (id) => {
+  const contestId = String(route.params.id)
+  const res = await Service.getSubmissionDetailUsingGet(id)
+  return res.code === 200 && res.data && String(res.data.contestId) === contestId ? res.data : undefined
+}, row => viewSubmissionDetail({ ...row, userName: userStore.loginUser.userName }), () => {
+  codeModalVisible.value = false
+  selectedSubmission.value = undefined
+})
 
 // 导航方法
 const goBack = () => {
@@ -607,15 +613,7 @@ const getLanguageColor = (language?: string) => {
   return colorMap[language || ''] || 'gray'
 }
 
-const getStatusText = (status?: number) => {
-  const statusMap: Record<number, string> = {
-    0: '等待中',
-    1: '判题中',
-    2: '通过',
-    3: '失败'
-  }
-  return statusMap[status || 0] || '未知'
-}
+const getStatusText = submissionVerdict
 
 const getStatusColor = (status?: number) => {
   const colorMap: Record<number, string> = {
@@ -648,7 +646,7 @@ const getMemoryUsage = (judgeInfo?: string) => {
 }
 
 const formatDateTime = (dateTime?: string) => {
-  return dateTime ? moment(dateTime).format('MM-DD HH:mm') : '-'
+  return dateTime ? dayjs(dateTime).format('MM-DD HH:mm') : '-'
 }
 
 // 导出PDF功能
@@ -661,6 +659,9 @@ const exportToPdf = async () => {
 
     // 获取所有提交记录数据
     const allSubmissions = await getAllSubmissionsForExport()
+
+    // 按需加载中文字体，避免进入主包
+    await import('@/utils/KaiShu-normal.js')
 
     // 创建PDF文档
     const pdf = new jsPDF('l', 'mm', 'a4') // 横向A4
@@ -685,7 +686,7 @@ const exportToPdf = async () => {
     yPosition += 8
     pdf.text(`比赛类型: ${getContestTypeName(contest.value?.contestType)}`, marginLeft, yPosition)
     yPosition += 8
-    pdf.text(`导出时间: ${moment().format('YYYY-MM-DD HH:mm:ss')}`, marginLeft, yPosition)
+    pdf.text(`导出时间: ${dayjs().format('YYYY-MM-DD HH:mm:ss')}`, marginLeft, yPosition)
     yPosition += 8
 
     // 统计信息
@@ -701,7 +702,7 @@ const exportToPdf = async () => {
     // 提交记录表格表头
     pdf.setFontSize(9)
     const headers = ['ID', '用户名', '题目', '语言', '状态', '得分', '时间', '内存', '提交时间']
-    const colWidths = [35, 35, 45, 25, 30, 25, 25, 25, 35]
+    const colWidths = [36, 34, 42, 20, 25, 20, 25, 25, 45]
 
     let xPosition = marginLeft
     // 绘制表头
@@ -718,7 +719,7 @@ const exportToPdf = async () => {
     )
 
     // 绘制提交记录数据
-    sortedSubmissions.slice(0, 100).forEach((submission: any) => {
+    sortedSubmissions.forEach((submission: any) => {
       if (yPosition > 180) { // 换页
         pdf.addPage()
         pdf.setFont('KaiShu')
@@ -754,11 +755,11 @@ const exportToPdf = async () => {
         userName,
         problemDisplay,
         getLanguageName(submission.language).substring(0, 6),
-        getStatusText(submission.status).substring(0, 6),
+        getStatusText(submission.status, submission.judgeInfo).substring(0, 6),
         (submission.score || 0).toString(),
         getExecutionTime(submission.judgeInfo),
         getMemoryUsage(submission.judgeInfo),
-        moment(submission.submitTime).format('MM-DD HH:mm:ss')
+        dayjs(submission.submitTime).format('MM-DD HH:mm:ss')
       ]
 
       submissionData.forEach((data, index) => {
@@ -773,7 +774,7 @@ const exportToPdf = async () => {
     })
 
     // 保存PDF
-    const fileName = `${contest.value?.title || '比赛'}_提交记录报告_${moment().format('YYYYMMDD_HHmmss')}.pdf`
+    const fileName = `${contest.value?.title || '比赛'}_提交记录报告_${dayjs().format('YYYYMMDD_HHmmss')}.pdf`
     pdf.save(fileName)
 
     Message.success('PDF导出成功')
@@ -802,9 +803,10 @@ const getAllSubmissionsForExport = async () => {
         contestId as any,
         page,
         filters.language || undefined,
-        filters.questionId ? parseInt(filters.questionId) : undefined,
+        filters.questionId || undefined,
         pageSize,
-        filters.status !== '' ? parseInt(filters.status) : undefined
+        filters.status !== '' ? parseInt(filters.status) : undefined,
+      filters.userName || undefined
       )
 
       if (response.code === 200 && response.data?.records) {
@@ -833,14 +835,13 @@ const getAllSubmissionsForExport = async () => {
           page++
         }
       } else {
-        hasMore = false
+        throw new Error(response.message || '获取提交记录失败')
       }
     }
 
     return allSubmissions
   } catch (error) {
-    console.error('获取所有提交记录失败:', error)
-    return []
+    throw error
   }
 }
 
@@ -854,7 +855,7 @@ onMounted(async () => {
 
 <style scoped lang="less">
 .contest-submission-view {
-  background: #f5f5f5;
+  background-color: var(--soj-bg-page);
   min-height: 100vh;
 }
 
@@ -864,7 +865,7 @@ onMounted(async () => {
 }
 
 .contest-header {
-  background: white;
+  background-color: var(--soj-bg-surface);
   border-bottom: 1px solid #e5e6eb;
   margin-bottom: 24px;
 

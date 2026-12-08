@@ -81,7 +81,7 @@
       v-model:visible="showAddModal"
       :title="editingRole ? '编辑角色' : '新增角色'"
       @ok="handleSubmit"
-      :confirm-loading="submitLoading"
+      :ok-loading="submitLoading"
     >
       <a-form :model="roleForm" layout="vertical">
         <a-form-item label="角色名称" name="roleName" required>
@@ -105,7 +105,7 @@
         <a-form-item label="角色级别" name="roleLevel" required>
           <a-input-number
             :model-value="roleForm.roleLevel"
-            @update:model-value="roleForm.roleLevel = $event"
+            @update:model-value="roleForm.roleLevel = $event ?? 1"
             :min="1"
             :max="10"
             style="width: 100%"
@@ -123,8 +123,9 @@
       v-model:visible="showPermissionModal"
       title="配置角色权限"
       width="800px"
-      @ok="handlePermissionSubmit"
-      :confirm-loading="permissionSubmitLoading"
+      :ok-button-props="{ disabled: !permissionsReady }"
+      @before-ok="handlePermissionSubmit"
+      :ok-loading="permissionSubmitLoading"
     >
       <div v-if="selectedRole">
         <a-descriptions :column="2" bordered style="margin-bottom: 16px">
@@ -181,7 +182,7 @@
                   <a-checkbox
                     :model-value="isModuleAllChecked(module)"
                     :indeterminate="isModuleIndeterminate(module)"
-                    @change="handleModuleCheckAll($event, module)"
+                    @change="handleModuleCheckAll($event === true, module)"
                     class="module-checkbox"
                   >
                     <div class="module-title-section">
@@ -412,7 +413,7 @@ const columns = [
     title: '操作',
     slotName: 'action',
     width: 200,
-    fixed: 'right',
+    fixed: 'right' as const,
   },
 ]
 
@@ -468,8 +469,7 @@ const handleSubmit = async () => {
       // 编辑角色
       const request: RoleUpdateRequest = {
         roleName: roleForm.roleName,
-        description: roleForm.description,
-        roleLevel: roleForm.roleLevel
+        description: roleForm.description
       }
       response = await Service.updateRoleUsingPut(editingRole.value.id!, request)
     } else {
@@ -506,7 +506,14 @@ const handleSubmit = async () => {
   }
 }
 
+const permissionsReady = ref(false)
+let roleLoad = 0
 const handleConfigPermissions = async (role: RoleData) => {
+  const load = ++roleLoad
+  permissionsReady.value = false
+  checkedPermissions.value = []
+  permissionTree.value = []
+  permissionMapping.value.clear()
   selectedRole.value = role
   showPermissionModal.value = true
 
@@ -518,6 +525,7 @@ const handleConfigPermissions = async (role: RoleData) => {
       Service.getRoleActionsUsingGet(role.id!)
     ])
 
+    if (load !== roleLoad) return
     // 验证API响应
     if (modules.code !== 200 || !modules.data) {
       Message.error(modules.message || '获取权限模块失败')
@@ -593,6 +601,7 @@ const handleConfigPermissions = async (role: RoleData) => {
     const existingPermissions = roleActions.data || []
     checkedPermissions.value = existingPermissions.map((action: PermissionActionVO) => `action_${action.id}`)
 
+    permissionsReady.value = true
     const permissionCount = existingPermissions.length
     console.log('权限树构建完成:', {
       modules: validModules.length,
@@ -614,7 +623,7 @@ const handleConfigPermissions = async (role: RoleData) => {
 }
 
 const handlePermissionSubmit = async () => {
-  if (!selectedRole.value) return
+  if (!selectedRole.value || !permissionsReady.value || permissionSubmitLoading.value) return false
 
   // 允许清空所有权限
   permissionSubmitLoading.value = true
@@ -650,6 +659,7 @@ const handlePermissionSubmit = async () => {
       Message.success(`权限配置成功，已配置 ${permissionCount} 个权限`)
       showPermissionModal.value = false
       fetchRoleList()
+      return true
     } else {
       Message.error(response.message || '权限配置失败')
     }
@@ -659,6 +669,7 @@ const handlePermissionSubmit = async () => {
   } finally {
     permissionSubmitLoading.value = false
   }
+  return false
 }
 
 const handleDelete = async (roleId: number) => {
@@ -831,7 +842,7 @@ watch(showAddModal, (visible) => {
       padding: 8px;
 
       .module-card {
-        background: white;
+        background-color: var(--soj-bg-surface);
         border: 1px solid #e5e6eb;
         border-radius: 12px;
         overflow: hidden;
@@ -958,7 +969,7 @@ watch(showAddModal, (visible) => {
     margin-top: 20px;
     border: 1px solid #e5e6eb;
     border-radius: 8px;
-    background: white;
+    background-color: var(--soj-bg-surface);
 
     .summary-header {
       display: flex;

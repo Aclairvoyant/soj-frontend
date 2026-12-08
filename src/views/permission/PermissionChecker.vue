@@ -15,10 +15,12 @@
               <a-form-item label="目标用户" name="userId" required>
                 <a-select
                   v-model="checkForm.userId"
-                  placeholder="请选择要检查的用户"
-                  show-search
-                  :filter-option="filterUserOption"
-                  @change="handleUserChange"
+                  placeholder="搜索昵称、账号或输入用户 ID"
+                  allow-search
+                  :filter-option="false"
+                  allow-create
+                  @search="fetchUserList"
+                  @change="value => handleUserChange(String(value))"
                 >
                   <a-option
                     v-for="user in userList"
@@ -97,7 +99,7 @@
               <a-result
                 :status="checkResult.hasPermission ? 'success' : 'error'"
                 :title="checkResult.hasPermission ? '权限检查通过' : '权限检查失败'"
-                :sub-title="checkResult.reason"
+                :subtitle="checkResult.reason"
               >
                 <template #extra>
                   <a-descriptions :column="1" size="small">
@@ -132,7 +134,7 @@
 
       <!-- 批量检查功能 -->
       <a-card title="批量权限检查" size="small">
-        <a-form layout="vertical">
+        <a-form :model="{batchCheckText}" layout="vertical">
           <a-form-item label="权限列表">
             <a-textarea
               v-model="batchCheckText"
@@ -228,6 +230,8 @@ import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { IconBug } from '@arco-design/web-vue/es/icon'
 import dayjs from 'dayjs'
+import { parsePermissionLine } from '@/utils/permissionChecks'
+import { payload } from '@/services/adminWorkplace'
 import { Service } from '../../../generated'
 import type { PermissionCheckRequest } from '../../../generated'
 
@@ -356,18 +360,8 @@ const formatTime = (time: string) => {
   return dayjs(time).format('YYYY-MM-DD HH:mm:ss')
 }
 
-const filterUserOption = (input: string, option: any) => {
-  const user = userList.value.find(u => u.id === option.value)
-  if (!user) return false
-
-  return (
-    user.userName.toLowerCase().indexOf(input.toLowerCase()) >= 0 ||
-    user.userAccount.toLowerCase().indexOf(input.toLowerCase()) >= 0
-  )
-}
-
 // 事件处理方法
-const handleUserChange = (userId: number) => {
+const handleUserChange = (userId: string) => {
   const user = userList.value.find(u => u.id === userId)
   if (user) {
     console.log('选中用户:', user)
@@ -375,7 +369,7 @@ const handleUserChange = (userId: number) => {
 }
 
 const handleCheck = async () => {
-  if (!checkForm.userId || !checkForm.action) {
+  if (!/^[1-9]\d*$/.test(String(checkForm.userId)) || !checkForm.action.trim()) {
     Message.error('请填写必要信息')
     return
   }
@@ -454,70 +448,17 @@ const handleBatchCheck = async () => {
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim()
-      const parts = line.split(':')
-
-      if (parts.length < 2) {
-        results.push({
-          index: i + 1,
-          userId: 0,
-          userName: '未知',
-          input: line,
-          hasPermission: false,
-          reason: '格式错误：请使用 userId:action 格式',
-          userRole: 'unknown',
-          roleLevel: 0,
-          requiredPermission: line,
-          checkTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
-        })
-        continue
-      }
-
-      const userId = (parts[0])
-      const action = parts[1]
-      const resourceType = parts[2]
-      const resourceId = parts[3] ? (parts[3]) : undefined
-
-      if (isNaN(userId)) {
-        results.push({
-          index: i + 1,
-          userId: 0,
-          userName: '未知',
-          input: line,
-          hasPermission: false,
-          reason: '格式错误：用户ID必须为数字',
-          userRole: 'unknown',
-          roleLevel: 0,
-          requiredPermission: action,
-          checkTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
-        })
-        continue
-      }
-
-      const user = userList.value.find(u => (u.id as string) === userId)
-      if (!user) {
-        results.push({
-          index: i + 1,
-          userId,
-          userName: '用户不存在',
-          input: line,
-          hasPermission: false,
-          reason: '用户不存在',
-          userRole: 'unknown',
-          roleLevel: 0,
-          requiredPermission: action,
-          checkTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
-        })
-        continue
-      }
-
+      let request: ReturnType<typeof parsePermissionLine>
       try {
-        const request: PermissionCheckRequest = {
-          userId,
-          action,
-          resourceType: resourceType || undefined,
-          resourceId: resourceId || undefined,
-        }
-
+        request = parsePermissionLine(line)
+      } catch (e) {
+        results.push({index: i + 1, userId: '', userName: '', input: line, hasPermission: false,
+          reason: (e as Error).message, userRole: '', roleLevel: 0, requiredPermission: line, checkTime: dayjs().format('YYYY-MM-DD HH:mm:ss')})
+        continue
+      }
+      const {userId, action} = request
+      const user = userList.value.find(u => u.id === userId)
+      try {
         const response = await Service.checkUserPermissionUsingPost(request)
 
         if (response.code === 200 && response.data) {
@@ -525,11 +466,11 @@ const handleBatchCheck = async () => {
           results.push({
             index: i + 1,
             userId,
-            userName: user.userName,
+            userName: user?.userName || userId,
             input: line,
             hasPermission: result.hasPermission === true,
             reason: result.reason || '检查完成',
-            userRole: result.userRole || user.roleCode,
+            userRole: result.userRole || user?.roleCode || 'unknown',
             roleLevel: result.roleLevel || 0,
             requiredPermission: action,
             checkTime: result.checkTime || dayjs().format('YYYY-MM-DD HH:mm:ss'),
@@ -538,11 +479,11 @@ const handleBatchCheck = async () => {
           results.push({
             index: i + 1,
             userId,
-            userName: user.userName,
+            userName: user?.userName || userId,
             input: line,
             hasPermission: false,
-            reason: '权限检查响应异常',
-            userRole: user.roleCode,
+            reason: response.message || '权限检查响应异常',
+            userRole: user?.roleCode || 'unknown',
             roleLevel: 0,
             requiredPermission: action,
             checkTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
@@ -553,11 +494,11 @@ const handleBatchCheck = async () => {
         results.push({
           index: i + 1,
           userId,
-          userName: user.userName,
+          userName: user?.userName || userId,
           input: line,
           hasPermission: false,
           reason: '权限检查失败',
-          userRole: user.roleCode,
+          userRole: user?.roleCode || 'unknown',
           roleLevel: 0,
           requiredPermission: action,
           checkTime: dayjs().format('YYYY-MM-DD HH:mm:ss'),
@@ -582,36 +523,24 @@ const handleBatchReset = () => {
 }
 
 // 数据获取方法
-const fetchUserList = async () => {
+let searchRequest = 0
+const fetchUserList = async (input = '') => {
+  const seq = ++searchRequest
+  const key = input.trim()
   try {
-    const response = await Service.getUserPermissionListUsingGet(
-      1, // page
-      50, // pageSize - 获取更多用户供选择
-      undefined, // roleCode
-      undefined, // sortField
-      undefined, // sortOrder
-      undefined, // userAccount
-      undefined  // userName
-    )
-    console.log(response.data)
-
-    if (response.code === 200 && response.data?.list) {
-      userList.value = response.data.list.map(user => ({
-        id: user.userId! as any,
-        userName: user.userName!,
-        userAccount: user.userAccount!,
-        roleCode: user.roleCode!,
-        roleName: user.roleName!,
-      }))
-    } else {
-      Message.error(response.message || '获取用户列表失败')
-      userList.value = []
+    const query = (account?: string, name?: string) => Service.getUserPermissionListUsingGet(1, 50, undefined, undefined, undefined, account, name).then(payload)
+    const pages = await Promise.all(key ? [query(key), query(undefined, key)] : [query()])
+    if (seq !== searchRequest) return
+    const options = new Map<string,UserOption>()
+    for (const page of pages) {
+      for (const user of page.list || []) {
+        const id = String(user.userId)
+        options.set(id, {id, userName: user.userName || id, userAccount: user.userAccount || '', roleCode: user.roleCode, roleName: user.roleName})
+      }
     }
-
-  } catch (error) {
-    console.error('获取用户列表失败:', error)
-    Message.error('获取用户列表失败')
-    userList.value = []
+    userList.value = [...options.values()]
+  } catch (e) {
+    if (seq === searchRequest) Message.error((e as Error).message)
   }
 }
 

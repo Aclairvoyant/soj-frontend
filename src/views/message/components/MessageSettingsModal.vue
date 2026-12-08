@@ -114,7 +114,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import { useStore } from 'vuex';
+import { useMessageStore } from '@/stores';
 import { Message } from '@arco-design/web-vue';
 import { UnifiedMessageVO } from '../../../../generated/models/UnifiedMessageVO';
 import { MessageAPI } from '@/services/api/MessageAPI';
@@ -142,7 +142,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue']);
 
-const store = useStore();
+const messageStore = useMessageStore();
 const loading = ref(false);
 const notificationStatus = ref<'default' | 'granted' | 'denied'>('default');
 
@@ -222,7 +222,7 @@ const loadSettings = async () => {
 
     // 尝试从服务器加载最新设置
     try {
-      const response = await store.dispatch('message/fetchPushSettings');
+      const response = await messageStore.fetchPushSettings();
 
       // 检查 response 的结构
       if (response && typeof response === 'object') {
@@ -364,16 +364,16 @@ const requestNotificationPermission = async () => {
 };
 
 // 处理开始时间变化
-const handleStartTimeChange = (value: string) => {
-  if (value && settings.value?.quietHours) {
+const handleStartTimeChange = (value: string | (string|undefined)[] | undefined) => {
+  if (typeof value === 'string' && value && settings.value?.quietHours) {
     startTime.value = value;
     settings.value.quietHours.startTime = value;
   }
 };
 
 // 处理结束时间变化
-const handleEndTimeChange = (value: string) => {
-  if (value && settings.value?.quietHours) {
+const handleEndTimeChange = (value: string | (string|undefined)[] | undefined) => {
+  if (typeof value === 'string' && value && settings.value?.quietHours) {
     endTime.value = value;
     settings.value.quietHours.endTime = value;
   }
@@ -426,7 +426,7 @@ const handleSave = async () => {
       setTimeout(() => reject(new Error('保存超时，请检查网络连接')), 15000); // 15秒超时
     });
 
-    const savePromise = store.dispatch('message/updatePushSettings', dataToSave);
+    const savePromise = messageStore.updatePushSettings(dataToSave);
     const result = await Promise.race([savePromise, timeoutPromise]);
 
 
@@ -436,7 +436,7 @@ const handleSave = async () => {
 
       // 保存成功后重新加载设置确认
       try {
-        const reloadedSettings = await store.dispatch('message/fetchPushSettings');
+        const reloadedSettings = await messageStore.fetchPushSettings();
         if (reloadedSettings) {
           localStorage.setItem('messagePushSettings', JSON.stringify(reloadedSettings));
         }
@@ -577,7 +577,7 @@ onMounted(() => {
         content: '';
         width: 4px;
         height: 16px;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--soj-accent);
         border-radius: 2px;
       }
     }
@@ -600,7 +600,7 @@ onMounted(() => {
         align-items: center;
         gap: 16px;
         padding: 12px 16px;
-        background: white;
+        background-color: var(--soj-bg-surface);
         border-radius: 8px;
         border: 1px solid #f0f0f0;
         transition: all 0.3s;
@@ -618,7 +618,7 @@ onMounted(() => {
 
         :deep(.ant-switch) {
           &.ant-switch-checked {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--soj-accent);
           }
         }
       }
@@ -627,7 +627,7 @@ onMounted(() => {
     .quiet-hours-config {
       margin-top: 16px;
       padding: 20px;
-      background: white;
+      background-color: var(--soj-bg-surface);
       border-radius: 10px;
       border: 1px solid #e8e8e8;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
@@ -668,11 +668,11 @@ onMounted(() => {
           }
 
           &:hover {
-            border-color: #667eea;
+            border-color: var(--soj-accent);
           }
 
           &.arco-picker-focused {
-            border-color: #667eea;
+            border-color: var(--soj-accent);
             box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
           }
         }
@@ -684,7 +684,7 @@ onMounted(() => {
       align-items: center;
       gap: 16px;
       padding: 16px 20px;
-      background: white;
+      background-color: var(--soj-bg-surface);
       border-radius: 10px;
       border: 1px solid #e8e8e8;
       margin-top: 16px;
@@ -714,7 +714,7 @@ onMounted(() => {
 
     :deep(.ant-switch) {
       &.ant-switch-checked {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--soj-accent);
       }
     }
   }
@@ -729,7 +729,7 @@ onMounted(() => {
   }
 
   .ant-modal-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--soj-accent);
     border-bottom: none;
     padding: 24px 32px;
 
@@ -758,7 +758,7 @@ onMounted(() => {
       }
 
       &.ant-btn-primary {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--soj-accent);
         border: none;
 
         &:hover {

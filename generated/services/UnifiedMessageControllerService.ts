@@ -12,6 +12,14 @@ import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class UnifiedMessageControllerService {
+    public static sendContestMessageUsingPost(request: AdminSendMessageRequest): CancelablePromise<BaseResponse_boolean_> {
+        return __request(OpenAPI, { method: 'POST', url: '/api/message/admin/contest', body: request });
+    }
+
+    public static markAsUnreadUsingPost(messageId: number | string): CancelablePromise<BaseResponse_boolean_> {
+        return __request(OpenAPI, { method: 'POST', url: '/api/message/unread/{messageId}', path: { messageId } });
+    }
+
     /**
      * sendBatchMessage
      * @param request request

@@ -77,7 +77,7 @@
               <div class="submit-date">
                 <icon-calendar class="date-icon" />
                 <span class="date-text">
-                  {{ moment(record.createTime).format("MM-DD HH:mm") }}
+                  {{ dayjs(record.createTime).format("MM-DD HH:mm") }}
                 </span>
               </div>
             </template>
@@ -90,7 +90,7 @@
     <div v-if="!loading && (!renderList || renderList.length === 0)" class="empty-state">
       <icon-file-exclamation class="empty-icon" />
       <div class="empty-text">暂无提交记录</div>
-      <a-button type="primary" size="small" class="empty-btn">
+      <a-button type="primary" size="small" class="empty-btn" @click="$router.push('/questions')">
         <template #icon>
           <icon-plus />
         </template>
@@ -104,12 +104,14 @@
 import {onMounted, ref} from "vue";
 import useLoading from "@/hooks/loading";
 import type {TableData} from "@arco-design/web-vue/es/table/interface";
-import moment from "moment";
-import store from "@/store";
+import dayjs from "@/utils/dayjs";
+import { useUserStore } from "@/stores";
 import {
   QuestionSubmitQueryRequest, Service,
 } from "../../../../generated";
 import message from "@arco-design/web-vue/es/message";
+
+const userStore = useUserStore();
 
 const type = ref("text");
 const {loading, setLoading} = useLoading();
@@ -168,27 +170,28 @@ const fetchData = async () => {
     const res = await Service.listQuestionSubmitByPageUsingPost(
         {
           ...searchParams.value,
-          userId: store.state.user?.loginUser?.id,
+          userId: userStore.loginUser?.id as any,
           sortField: "createTime",
           sortOrder: "descend",
         }
     );
+    if (res.code !== 200 || !Array.isArray(res.data?.records)) throw new Error(res.message || '获取提交记录失败');
     renderList.value = res.data.records;
-  } catch (err) {
-    message.error("获取提交记录失败");
+
   } finally {
     setLoading(false);
   }
 };
 
+defineExpose({refresh: fetchData});
 onMounted(() => {
-  fetchData();
+  fetchData().catch(() => message.error("获取提交记录失败"));
 });
 </script>
 
 <style scoped>
 .recent-submissions-card {
-  background: #fff;
+  background-color: var(--soj-bg-surface);
   border-radius: 16px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   border: none;

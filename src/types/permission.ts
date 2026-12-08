@@ -166,7 +166,7 @@ export interface OperationLogExportParams {
   result?: number
   startTime?: string
   endTime?: string
-  format?: 'excel' | 'csv'
+  format?: 'csv'
   filename?: string
 }
 

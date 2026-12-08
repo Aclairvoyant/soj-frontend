@@ -55,34 +55,31 @@
       </div>
 
       <div class="message-actions">
-        <a-dropdown placement="bottomRight" trigger="click">
+        <a-dropdown position="br" trigger="click" @select="(val) => handleAction(String(val))">
           <a-button type="text" size="small" class="action-button">
             <template #icon>
-              <MoreOutlined />
+              <IconMore />
             </template>
           </a-button>
-          <template #overlay>
-            <a-menu @click="handleAction">
-              <a-menu-item key="read" v-if="isUnread">
-                <template #icon>
-                  <EyeOutlined />
-                </template>
-                标记已读
-              </a-menu-item>
-              <a-menu-item key="unread" v-if="!isUnread">
-                <template #icon>
-                  <EyeInvisibleOutlined />
-                </template>
-                标记未读
-              </a-menu-item>
-              <a-menu-divider />
-              <a-menu-item key="delete" class="danger-item">
-                <template #icon>
-                  <DeleteOutlined />
-                </template>
-                删除消息
-              </a-menu-item>
-            </a-menu>
+          <template #content>
+            <a-doption value="read" v-if="isUnread">
+              <template #icon>
+                <IconEye />
+              </template>
+              标记已读
+            </a-doption>
+            <a-doption value="unread" v-if="!isUnread">
+              <template #icon>
+                <IconEyeInvisible />
+              </template>
+              标记未读
+            </a-doption>
+            <a-doption value="delete" class="danger-item">
+              <template #icon>
+                <IconDelete />
+              </template>
+              删除消息
+            </a-doption>
           </template>
         </a-dropdown>
       </div>
@@ -92,14 +89,14 @@
       <h4 class="message-title">{{ message.title || '无标题' }}</h4>
       <p class="message-text" v-if="message.content">{{ message.content }}</p>
       <div class="message-source" v-if="message.sourceType && message.sourceId">
-        <LinkOutlined class="source-icon" />
+        <IconLink class="source-icon" />
         <span>{{ getSourceText(message.sourceType) }}: #{{ message.sourceId }}</span>
       </div>
     </div>
 
     <div class="message-footer" v-if="hasAggregateInfo">
       <div class="aggregate-info">
-        <TeamOutlined class="aggregate-icon" />
+        <IconUserGroup class="aggregate-icon" />
         <span>共 {{ message.aggregateCount }} 条相似消息</span>
       </div>
       <div class="footer-actions">
@@ -114,29 +111,29 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
-import { useStore } from 'vuex';
+import { messageTarget } from '@/utils/messageTarget';
+import { useMessageStore } from '@/stores';
 import { Message, Modal } from '@arco-design/web-vue';
 import {
-  MoreOutlined,
-  EyeOutlined,
-  EyeInvisibleOutlined,
-  DeleteOutlined,
-  LinkOutlined,
-  TeamOutlined,
-  UserOutlined,
-  SettingOutlined,
-  TrophyOutlined,
-  CodeOutlined,
-  BellOutlined,
-  ExclamationCircleOutlined,
-  WarningOutlined,
-  FireOutlined
-} from '@ant-design/icons-vue';
+  IconMore,
+  IconEye,
+  IconEyeInvisible,
+  IconDelete,
+  IconLink,
+  IconUserGroup,
+  IconUser,
+  IconSettings,
+  IconTrophy,
+  IconCode,
+  IconNotification,
+  IconExclamationCircle,
+  IconExclamationPolygonFill,
+  IconFire
+} from '@arco-design/web-vue/es/icon';
 // 使用生成的类型
 type MessageCategory = UnifiedMessageVO.categoryEnum;
 import { formatMessageTime, getMessageCategoryInfo, getPriorityInfo } from '@/utils/messageUtils';
 import { UnifiedMessageVO } from '../../../../generated/models/UnifiedMessageVO';
-import moment from 'moment';
 
 interface Props {
   message: UnifiedMessageVO;
@@ -149,7 +146,7 @@ const emit = defineEmits<{
 }>();
 
 const router = useRouter();
-const store = useStore();
+const messageStore = useMessageStore();
 
 // 计算属性
 const isUnread = computed(() => (props.message.status ?? 0) === 0);
@@ -193,13 +190,13 @@ const getCategoryColor = (category?: string): string => {
 // 获取分类图标
 const getCategoryIcon = (category?: string) => {
   const icons: Record<string, any> = {
-    [UnifiedMessageVO.categoryEnum.INTERACTION]: UserOutlined,
-    [UnifiedMessageVO.categoryEnum.SYSTEM]: SettingOutlined,
-    [UnifiedMessageVO.categoryEnum.CONTEST]: TrophyOutlined,
-    [UnifiedMessageVO.categoryEnum.RATING]: CodeOutlined,
-    [UnifiedMessageVO.categoryEnum.JUDGE]: BellOutlined
+    [UnifiedMessageVO.categoryEnum.INTERACTION]: IconUser,
+    [UnifiedMessageVO.categoryEnum.SYSTEM]: IconSettings,
+    [UnifiedMessageVO.categoryEnum.CONTEST]: IconTrophy,
+    [UnifiedMessageVO.categoryEnum.RATING]: IconCode,
+    [UnifiedMessageVO.categoryEnum.JUDGE]: IconNotification
   };
-  return icons[category || ''] || BellOutlined;
+  return icons[category || ''] || IconNotification;
 };
 
 // 获取分类文本
@@ -223,12 +220,12 @@ const getPriorityColor = (priority?: number): string => {
 // 获取优先级图标
 const getPriorityIcon = (priority?: number) => {
   const icons: Record<number, any> = {
-    1: BellOutlined,
-    2: ExclamationCircleOutlined,
-    3: WarningOutlined,
-    4: FireOutlined
+    1: IconNotification,
+    2: IconExclamationCircle,
+    3: IconExclamationPolygonFill,
+    4: IconFire
   };
-  return icons[priority || 1] || BellOutlined;
+  return icons[priority || 1] || IconNotification;
 };
 
 // 获取优先级文本
@@ -255,7 +252,7 @@ const handleClick = async () => {
   // 如果未读，先标记为已读
   if (isUnread.value) {
     try {
-      await store.dispatch('message/markAsRead', props.message.id);
+      await messageStore.markAsRead(props.message.id);
       emit('read', props.message.id);
     } catch (error) {
       console.error('Failed to mark message as read:', error);
@@ -264,45 +261,16 @@ const handleClick = async () => {
     }
   }
 
-  // 跳转到相关页面
-  if (props.message.url) {
-    try {
-      await router.push(props.message.url);
-    } catch (error) {
-      console.error('Failed to navigate:', error);
-      Message.warning('无法跳转到目标页面');
-    }
-  } else if (props.message.sourceType && props.message.sourceId) {
-    // 根据消息类型跳转到对应页面
-    try {
-      let targetRoute = '';
-      switch (props.message.sourceType) {
-        case 'question':
-          targetRoute = `/question/view/${props.message.sourceId}`;
-          break;
-        case 'post':
-          targetRoute = `/post/detail/${props.message.sourceId}`;
-          break;
-        case 'contest':
-          targetRoute = `/contest/detail/${props.message.sourceId}`;
-          break;
-        case 'user':
-          targetRoute = `/user/profile/${props.message.sourceId}`;
-          break;
-        default:
-          console.warn('Unknown source type:', props.message.sourceType);
-          return;
-      }
-      await router.push(targetRoute);
-    } catch (error) {
-      console.error('Failed to navigate to source:', error);
-      Message.warning('无法跳转到目标页面');
-    }
+  const target = messageTarget(props.message);
+  if (target && !router.resolve(target).matched.some(record => record.path.includes(':pathMatch'))) {
+    await router.push(target);
+  } else {
+    Modal.info({ title: props.message.title || '消息详情', content: props.message.content || '无正文' });
   }
 };
 
 // 处理操作菜单
-const handleAction = async ({ key }: { key: string }) => {
+const handleAction = async (key: string) => {
   if (!props.message.id) {
     Message.error('消息ID无效');
     return;
@@ -311,12 +279,12 @@ const handleAction = async ({ key }: { key: string }) => {
   try {
     switch (key) {
       case 'read':
-        await store.dispatch('message/markAsRead', props.message.id);
+        await messageStore.markAsRead(props.message.id);
         emit('read', props.message.id);
         Message.success('已标记为已读');
         break;
       case 'unread':
-        await store.dispatch('message/markAsUnread', props.message.id);
+        await messageStore.markAsUnread(props.message.id);
         emit('read', props.message.id); // 触发父组件刷新
         Message.success('已标记为未读');
         break;
@@ -334,7 +302,7 @@ const handleAction = async ({ key }: { key: string }) => {
         });
         
         if (confirmDelete) {
-          await store.dispatch('message/deleteMessage', props.message.id);
+          await messageStore.deleteMessage(props.message.id);
           emit('delete', props.message.id);
           Message.success('消息已删除');
         }
@@ -375,7 +343,7 @@ const viewAllSimilar = async () => {
   border-radius: 10px;
   padding: 16px;
   margin-bottom: 12px;
-  background: white;
+  background-color: var(--soj-bg-surface);
   transition: all 0.3s;
   cursor: pointer;
   overflow: hidden;

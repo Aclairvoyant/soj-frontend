@@ -228,7 +228,7 @@
                   class="operation-item"
                 >
                   <div class="operation-header">
-                    <a-avatar :style="{ backgroundColor: item.color }" size="small">
+                    <a-avatar :style="{ backgroundColor: item.color }" :size="32">
                       {{ item.operator.charAt(0) }}
                     </a-avatar>
                     <div class="operation-content">
@@ -287,7 +287,7 @@ const overviewStats = ref({
 })
 
 // 最近操作记录
-const recentOperations = ref([])
+const recentOperations = ref<{title:string;description:string;operator:string;time:string;color:string}[]>([])
 
 // 获取最近操作记录
 const fetchRecentOperations = async () => {
@@ -474,7 +474,7 @@ onMounted(() => {
   background: #f0f2f5;
 
   .permission-sider {
-    background: #fff;
+    background-color: var(--soj-bg-surface);
     box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
     height: calc(100vh - 56px); // 减去头部导航栏高度，保持固定高度
 
@@ -497,7 +497,7 @@ onMounted(() => {
         color: #8c8c8c;
 
         &:hover {
-          background: #f5f5f5;
+          background-color: var(--soj-bg-page);
           color: #1890ff;
         }
       }
@@ -509,7 +509,7 @@ onMounted(() => {
     flex-direction: column;
 
     .content-header {
-      background: #fff;
+      background-color: var(--soj-bg-surface);
       padding: 16px 24px;
       border-bottom: 1px solid #f0f0f0;
       box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);

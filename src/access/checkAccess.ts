@@ -1,105 +1,100 @@
-import AccessEnum from "@/access/accessEnum"
+import AccessEnum from "@/access/accessEnum";
 
 /**
- * 检查权限
+ * 检查权限（默认 fail-closed）
  * @param loginUser 当前登录用户
  * @param needAccess 需要的权限
  * @returns 是否有权限
  */
-const checkAccess = (loginUser: any, needAccess = AccessEnum.NOT_LOGIN) => {
-    // 获取当前登录用户的权限
-    const loginUserAccess = loginUser?.userRole ?? AccessEnum.NOT_LOGIN;
-    
-    if (needAccess === AccessEnum.NOT_LOGIN) {
-        return true;
-    }
+const checkAccess = (loginUser: any, needAccess: string = AccessEnum.NOT_LOGIN): boolean => {
+  const loginUserAccess = loginUser?.userRole ?? AccessEnum.NOT_LOGIN;
 
-    // 需要登录才能访问
-    if (needAccess === AccessEnum.USER) {
-        // 用户登录了就可以访问
-        if (loginUserAccess === AccessEnum.NOT_LOGIN) {
-            return false;
-        }
-    }
-
-    // 需要管理员权限才能访问
-    if (needAccess === AccessEnum.ADMIN) {
-        // 支持新的四角色系统：admin 和 super_admin 都有管理员权限
-        if (loginUserAccess !== AccessEnum.ADMIN && loginUserAccess !== 'super_admin') {
-            return false;
-        }
-    }
-    
+  if (needAccess === AccessEnum.NOT_LOGIN) {
     return true;
+  }
+
+  // 被封禁用户拒绝访问任何需要登录的路由
+  if (loginUserAccess === AccessEnum.BAN) {
+    return false;
+  }
+
+  // 需要登录即可访问
+  if (needAccess === AccessEnum.USER) {
+    return (
+      loginUserAccess === AccessEnum.USER ||
+      loginUserAccess === AccessEnum.ADMIN ||
+      loginUserAccess === AccessEnum.SUPER_ADMIN
+    );
+  }
+
+  // 需要管理员权限
+  if (needAccess === AccessEnum.ADMIN) {
+    return (
+      loginUserAccess === AccessEnum.ADMIN ||
+      loginUserAccess === AccessEnum.SUPER_ADMIN
+    );
+  }
+
+  // 需要超级管理员权限
+  if (needAccess === AccessEnum.SUPER_ADMIN) {
+    return loginUserAccess === AccessEnum.SUPER_ADMIN;
+  }
+
+  // 未知权限标识默认拒绝（fail-closed）
+  return false;
 };
 
 /**
- * 检查用户角色权限（支持新的四角色系统）
- * @param loginUser 当前登录用户
- * @param requiredRoles 需要的角色（可以是字符串或数组）
- * @param logic 逻辑关系 'AND' | 'OR'，默认为 'OR'
- * @returns 是否有权限
+ * 检查用户角色权限（支持四角色系统）
  */
 export const checkRoleAccess = (
-    loginUser: any, 
-    requiredRoles: string | string[], 
-    logic: 'AND' | 'OR' = 'OR'
+  loginUser: any,
+  requiredRoles: string | string[],
+  logic: "AND" | "OR" = "OR"
 ): boolean => {
-    if (!loginUser || !loginUser.userRole) {
-        return false;
-    }
-
-    const userRole = loginUser.userRole as string;
-    
-    // 如果没有要求特定角色，则允许访问
-    if (!requiredRoles) {
-        return true;
-    }
-
-    // 处理单个角色
-    if (typeof requiredRoles === 'string') {
-        return userRole === requiredRoles;
-    }
-
-    // 处理角色数组
-    if (Array.isArray(requiredRoles)) {
-        if (logic === 'AND') {
-            // 所有角色都必须匹配（通常不太实用，因为用户只有一个角色）
-            return requiredRoles.every(role => userRole === role);
-        } else {
-            // 任一角色匹配即可
-            return requiredRoles.includes(userRole);
-        }
-    }
-
+  if (!loginUser || !loginUser.userRole) {
     return false;
+  }
+
+  const userRole = loginUser.userRole as string;
+
+  if (!requiredRoles) {
+    return true;
+  }
+
+  if (typeof requiredRoles === "string") {
+    return userRole === requiredRoles;
+  }
+
+  if (Array.isArray(requiredRoles)) {
+    if (logic === "AND") {
+      return requiredRoles.every((role) => userRole === role);
+    }
+    return requiredRoles.includes(userRole);
+  }
+
+  return false;
 };
 
 /**
  * 检查用户是否为管理员（admin 或 super_admin）
- * @param loginUser 当前登录用户
- * @returns 是否为管理员
  */
 export const isAdminUser = (loginUser: any): boolean => {
-    return checkRoleAccess(loginUser, ['admin', 'super_admin'], 'OR');
+  return checkRoleAccess(loginUser, [AccessEnum.ADMIN, AccessEnum.SUPER_ADMIN], "OR");
 };
 
 /**
  * 检查用户是否为超级管理员
- * @param loginUser 当前登录用户
- * @returns 是否为超级管理员
  */
 export const isSuperAdminUser = (loginUser: any): boolean => {
-    return checkRoleAccess(loginUser, 'super_admin');
+  return checkRoleAccess(loginUser, AccessEnum.SUPER_ADMIN);
 };
 
 /**
  * 检查用户是否被封禁
- * @param loginUser 当前登录用户
- * @returns 是否被封禁
  */
 export const isBannedUser = (loginUser: any): boolean => {
-    return checkRoleAccess(loginUser, 'ban');
+  return checkRoleAccess(loginUser, AccessEnum.BAN);
 };
 
 export default checkAccess;

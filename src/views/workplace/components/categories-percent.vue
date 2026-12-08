@@ -36,27 +36,26 @@
 </template>
 
 <script lang="ts" setup>
-import useLoading from "@/hooks/loading";
+import { Message } from '@arco-design/web-vue';
+import { payload } from '@/services/adminWorkplace';
 import useChartOption from "@/hooks/chart-option";
 import ChartComponents from "@/components/ChartComponents.vue";
 import { onMounted, ref } from "vue";
 import {Service} from "../../../../generated";
 
-const { loading } = useLoading();
+
 const questionUnSolveCount = ref(0);
 const questionSolveCount = ref(0);
 const questionCount = ref(0);
 
-onMounted(async () => {
-  try {
-    const personalData = await Service.getPersonalDataUsingGet()
-    questionCount.value = personalData.data?.questionCount ?? 0;
-    questionSolveCount.value = personalData.data?.questionSolveCount ?? 0;
-    questionUnSolveCount.value = questionCount.value - questionSolveCount.value;
-  } catch (e) {
-    //
-  }
-});
+const refresh = async () => {
+  const data = payload(await Service.getPersonalDataUsingGet());
+  questionCount.value = Number(data.questionCount ?? 0);
+  questionSolveCount.value = Number(data.questionSolveCount ?? 0);
+  questionUnSolveCount.value = questionCount.value - questionSolveCount.value;
+};
+defineExpose({refresh});
+onMounted(() => refresh().catch(() => Message.error('做题分析加载失败')));
 
 const { chartOption } = useChartOption((isDark) => {
   return {
@@ -140,7 +139,7 @@ const { chartOption } = useChartOption((isDark) => {
 
 <style scoped>
 .analysis-card {
-  background: #fff;
+  background-color: var(--soj-bg-surface);
   border-radius: 16px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   border: none;

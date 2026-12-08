@@ -9,5 +9,7 @@ export type ProblemSetUpdateRequest = {
     isPublic?: number;
     name?: string;
     questionIdList?: Array<number>;
+    addQuestionIds?: Array<number | string>;
+    removeQuestionIds?: Array<number | string>;
 };
 

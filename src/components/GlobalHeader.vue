@@ -1,1221 +1,752 @@
 <template>
-  <div id="globalHeader" class="modern-header">
-    <div class="header-container">
-      <!-- Logo和标题区域 -->
-      <div class="logo-section" @click="goHome">
-        <div class="logo-wrapper">
-          <img class="logo" src="@/assets/oj-logow.png" alt="SOJ Logo" />
-          <div class="title-container">
-            <div class="title">SOJ</div>
-            <div class="subtitle">在线判题系统</div>
-          </div>
-        </div>
-      </div>
+  <header id="globalHeader" class="soj-header">
+    <div class="header-inner">
+      <!-- Brand Mark -->
+      <router-link to="/" class="brand-link" aria-label="SOJ 首页">
+        <span class="brand-mark">
+          <icon-code-square class="brand-icon" />
+        </span>
+        <span class="brand-name">SOJ</span>
+      </router-link>
 
-      <!-- 导航菜单区域 -->
-      <div class="nav-section">
-        <a-menu
-          mode="horizontal"
-          :selected-keys="selectedKeys"
-          :default-selected-keys="['1']"
-          @menu-item-click="doMenuClick"
-          class="modern-menu"
+      <!-- Primary Navigation (6 core links) -->
+      <nav class="primary-nav" aria-label="主导航">
+        <router-link
+          v-for="item in coreNavItems"
+          :key="item.path"
+          :to="item.path"
+          class="nav-link"
+          :class="{ active: isNavActive(item.path) }"
         >
-          <a-menu-item
-            v-for="item in visibleRoutes"
-            :key="item.path"
-            class="nav-item"
-          >
-            <div class="menu-item-content">
-              <component :is="getMenuIcon(item.path)" class="menu-icon" />
-              <span class="menu-text">{{ item.name }}</span>
-            </div>
-          </a-menu-item>
-        </a-menu>
-      </div>
+          <component :is="item.icon" class="nav-icon" />
+          <span>{{ item.label }}</span>
+        </router-link>
+      </nav>
 
-      <!-- 消息中心区域 -->
-      <div class="message-center">
-        <MessageBadge />
-      </div>
-
-      <!-- 用户信息区域 -->
-      <div class="user-section">
-        <div class="user-info" v-if="store.state.user?.loginUser.userName !== '未登录'">
-          <a-avatar
-            v-if="store.state.user?.loginUser.userAvatar"
-            size="medium"
-            class="user-avatar"
-          >
-            <img :src="store.state.user?.loginUser.userAvatar" alt="avatar" />
-          </a-avatar>
-          <a-dropdown trigger="hover" class="user-dropdown">
-            <div class="user-profile">
-              <span class="username">{{ store.state.user?.loginUser.userName }}</span>
-              <icon-down class="dropdown-icon" />
-            </div>
-            <template #content>
-              <a-doption @click="goToProfile">
+      <!-- Right Action Controls -->
+      <div class="header-actions">
+        <!-- Admin Console Dropdown -->
+        <a-dropdown
+          v-if="isLoggedIn && isAdmin"
+          trigger="click"
+          position="br"
+        >
+          <button type="button" class="action-pill admin-trigger">
+            <icon-apps class="action-icon" />
+            <span class="action-label">管理台</span>
+            <icon-down class="caret-icon" />
+          </button>
+          <template #content>
+            <div class="dropdown-group-label">内容与竞赛</div>
+            <a-doption
+              v-for="item in adminNavItems"
+              :key="item.path"
+              @click="navigateTo(item.path)"
+            >
+              <template #icon>
+                <component :is="item.icon" />
+              </template>
+              {{ item.label }}
+            </a-doption>
+            <template v-if="isSuperAdminForDistributed">
+              <a-divider style="margin:4px 0" />
+              <div class="dropdown-group-label">系统运维</div>
+              <a-doption @click="navigateTo('/distributed/dashboard')">
                 <template #icon>
-                  <icon-user />
+                  <icon-cloud />
                 </template>
+                分布式判题
+              </a-doption>
+            </template>
+          </template>
+        </a-dropdown>
+
+        <!-- Theme Switcher -->
+        <a-tooltip
+          :content="themeStore.isDark ? '切换浅色模式' : '切换深色模式'"
+          position="bottom"
+        >
+          <button
+            type="button"
+            class="icon-btn"
+            :aria-label="themeStore.isDark ? '切换浅色模式' : '切换深色模式'"
+            @click="themeStore.toggleTheme()"
+          >
+            <icon-sun v-if="themeStore.isDark" />
+            <icon-moon v-else />
+          </button>
+        </a-tooltip>
+
+        <!-- Messages -->
+        <div v-if="isLoggedIn" class="message-slot">
+          <MessageBadge />
+        </div>
+
+        <!-- User Account -->
+        <template v-if="isLoggedIn">
+          <a-dropdown trigger="click" position="br">
+            <button type="button" class="user-trigger">
+              <a-avatar :size="28" class="user-avatar">
+                <img
+                  v-if="loginUser.userAvatar"
+                  :src="loginUser.userAvatar"
+                  :alt="loginUser.userName"
+                />
+                <span v-else>{{ userInitial }}</span>
+              </a-avatar>
+              <span class="user-name">{{ loginUser.userName }}</span>
+              <icon-down class="caret-icon" />
+            </button>
+            <template #content>
+              <div class="user-menu-header">
+                <div class="user-menu-name">{{ loginUser.userName }}</div>
+                <div class="user-menu-role">{{ roleLabel }}</div>
+              </div>
+              <a-divider style="margin:4px 0" />
+              <a-doption @click="navigateTo('/workplace')">
+                <template #icon><icon-user /></template>
                 个人中心
               </a-doption>
-              <a-doption @click="goToSettings">
-                <template #icon>
-                  <icon-settings />
-                </template>
-                设置
+              <a-doption @click="navigateTo('/manage/problemSets')">
+                <template #icon><icon-book /></template>
+                我的题单
               </a-doption>
-              <!-- 管理员专用菜单项 -->
-              <template v-if="isAdmin">
-                <a-doption-divider />
-                <a-doption @click="goToPermissionManagement">
-                  <template #icon>
-                    <icon-safe />
-                  </template>
-                  权限管理
-                </a-doption>
-                <a-doption @click="goToAdminPanel">
-                  <template #icon>
-                    <icon-user-group />
-                  </template>
-                  管理面板
-                </a-doption>
-              </template>
-              <a-doption-divider />
-              <a-doption @click="dropSubmit" class="logout-option">
-                <template #icon>
-                  <icon-export />
-                </template>
+              <a-doption @click="navigateTo('/message/center')">
+                <template #icon><icon-message /></template>
+                消息中心
+              </a-doption>
+              <a-doption @click="navigateTo('/workplace')">
+                <template #icon><icon-settings /></template>
+                账户设置
+              </a-doption>
+              <a-divider style="margin:4px 0" />
+              <a-doption class="logout-option" @click="openLogoutModal">
+                <template #icon><icon-export /></template>
                 退出登录
               </a-doption>
             </template>
           </a-dropdown>
-        </div>
+        </template>
 
-        <!-- 未登录状态 -->
-        <div class="auth-buttons" v-else>
-          <a-button type="text" @click="goToLogin" class="login-btn">
-            <template #icon>
-              <icon-user />
-            </template>
-            登录/注册
+        <template v-else>
+          <a-button
+            type="primary"
+            size="small"
+            class="login-cta"
+            @click="navigateTo('/user/login')"
+          >
+            登录 / 注册
           </a-button>
-        </div>
+        </template>
+
+        <!-- Mobile Menu Button (< 900px) -->
+        <button
+          type="button"
+          class="icon-btn mobile-menu-btn"
+          aria-label="打开导航菜单"
+          @click="mobileDrawerVisible = true"
+        >
+          <icon-menu />
+        </button>
       </div>
     </div>
 
-    <!-- 退出登录确认模态框 -->
-    <a-modal
-      v-model:visible="visible"
-      @ok="loginOut"
-      @cancel="visible = false"
-      message-type="warning"
-      class="logout-modal"
+    <!-- Mobile Responsive Drawer -->
+    <a-drawer
+      v-model:visible="mobileDrawerVisible"
+      placement="right"
+      :width="280"
+      :footer="false"
+      class="mobile-nav-drawer"
     >
       <template #title>
-        <div class="modal-title">
-          退出登录
+        <div class="drawer-brand">
+          <span class="brand-mark small">
+            <icon-code-square class="brand-icon" />
+          </span>
+          <span class="brand-name">SOJ</span>
         </div>
       </template>
-      <div class="modal-content">
-        您确定要退出登录吗？退出后需要重新登录才能使用完整功能。
+
+      <div class="drawer-body">
+        <div class="drawer-section">
+          <div class="drawer-section-title">导航</div>
+          <button
+            v-for="item in coreNavItems"
+            :key="item.path"
+            type="button"
+            class="drawer-nav-item"
+            :class="{ active: isNavActive(item.path) }"
+            @click="handleMobileNav(item.path)"
+          >
+            <component :is="item.icon" class="nav-icon" />
+            <span>{{ item.label }}</span>
+          </button>
+        </div>
+
+        <div v-if="isLoggedIn && isAdmin" class="drawer-section">
+          <div class="drawer-section-title">管理台</div>
+          <button
+            v-for="item in adminNavItems"
+            :key="item.path"
+            type="button"
+            class="drawer-nav-item"
+            :class="{ active: route.path === item.path }"
+            @click="handleMobileNav(item.path)"
+          >
+            <component :is="item.icon" class="nav-icon" />
+            <span>{{ item.label }}</span>
+          </button>
+          <button
+            v-if="isSuperAdminForDistributed"
+            type="button"
+            class="drawer-nav-item"
+            :class="{ active: route.path.startsWith('/distributed') }"
+            @click="handleMobileNav('/distributed/dashboard')"
+          >
+            <icon-cloud class="nav-icon" />
+            <span>分布式判题</span>
+          </button>
+        </div>
+
+        <div class="drawer-section">
+          <div class="drawer-section-title">账户与外观</div>
+          <button
+            type="button"
+            class="drawer-nav-item"
+            @click="themeStore.toggleTheme()"
+          >
+            <icon-sun v-if="themeStore.isDark" class="nav-icon" />
+            <icon-moon v-else class="nav-icon" />
+            <span>{{ themeStore.isDark ? "切换浅色模式" : "切换深色模式" }}</span>
+          </button>
+          <template v-if="isLoggedIn">
+            <button
+              type="button"
+              class="drawer-nav-item"
+              @click="handleMobileNav('/workplace')"
+            >
+              <icon-user class="nav-icon" />
+              <span>个人中心</span>
+            </button>
+            <button
+              type="button"
+              class="drawer-nav-item"
+              @click="handleMobileNav('/message/center')"
+            >
+              <icon-message class="nav-icon" />
+              <span>消息中心</span>
+            </button>
+            <button
+              type="button"
+              class="drawer-nav-item danger"
+              @click="
+                mobileDrawerVisible = false;
+                openLogoutModal();
+              "
+            >
+              <icon-export class="nav-icon" />
+              <span>退出登录</span>
+            </button>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="drawer-nav-item primary"
+              @click="handleMobileNav('/user/login')"
+            >
+              <icon-user class="nav-icon" />
+              <span>登录 / 注册</span>
+            </button>
+          </template>
+        </div>
+      </div>
+    </a-drawer>
+
+    <!-- Logout Confirmation Modal -->
+    <a-modal
+      v-model:visible="logoutModalVisible"
+      title="退出登录"
+      ok-text="确认退出"
+      cancel-text="取消"
+      :ok-button-props="{ status: 'danger' }"
+      :width="400"
+      :on-before-ok="confirmLogout"
+      @cancel="logoutModalVisible = false"
+    >
+      <div class="logout-modal-body">
+        确定要退出当前账号 <strong>{{ loginUser.userName }}</strong> 吗？退出后需要重新登录以提交代码和访问个人数据。
       </div>
     </a-modal>
-  </div>
+  </header>
 </template>
 
 <script setup lang="ts">
-import { routes } from "@/router/routes";
+import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { computed, ref, watch, onMounted } from "vue";
-import { useStore } from "vuex";
-import checkAccess from "@/access/checkAccess";
-import { usePermission } from "@/hooks/usePermission";
 import message from "@arco-design/web-vue/es/message";
-import { Service } from "../../generated";
+import { useMessageStore, useThemeStore, useUserStore } from "@/stores";
+import { usePermission } from "@/hooks/usePermission";
+import { isSuperAdmin as checkSuperAdmin } from "@/access/distributedAccess";
 import MessageBadge from "@/components/MessageBadge.vue";
 import {
-  IconDown,
-  IconImport,
-  IconUser,
-  IconSettings,
-  IconExport,
-  IconUserAdd,
-  IconExclamationCircleFill,
-  IconHome,
-  IconCode,
+  IconApps,
   IconBook,
+  IconCloud,
+  IconCode,
+  IconCodeSquare,
+  IconDown,
+  IconExport,
+  IconHistory,
+  IconHome,
+  IconList,
+  IconMenu,
   IconMessage,
-  IconTrophy,
-  IconUserGroup,
+  IconMoon,
   IconNotification,
+  IconPlus,
+  IconPlusCircle,
   IconSafe,
-  IconMore
-} from '@arco-design/web-vue/es/icon';
+  IconSend,
+  IconSettings,
+  IconSun,
+  IconTrophy,
+  IconUser,
+} from "@arco-design/web-vue/es/icon";
 
 const router = useRouter();
 const route = useRoute();
-const store = useStore();
-const { hasRole, isAdmin, isSuperAdmin } = usePermission();
-const visible = ref(false);
-const unreadCount = ref(0);
-const navContainer = ref(null);
-const maxVisibleItems = ref(6); // 默认显示的最大导航项数量
+const userStore = useUserStore();
+const messageStore = useMessageStore();
+const themeStore = useThemeStore();
+const { isAdmin } = usePermission();
 
-const loginUser = store.state.user?.loginUser;
+const logoutModalVisible = ref(false);
+const mobileDrawerVisible = ref(false);
 
-// 展示的路由数组
-const visibleRoutes = computed(() => {
-  // 基本路由过滤
-  let filteredRoutes = routes.filter((item, index) => {
-    if (item.meta?.hideInMenu) {
-      return false;
-    }
+const loginUser = computed(() => userStore.loginUser);
+const isLoggedIn = computed(() => userStore.isLoggedIn);
 
-    // 使用原有的权限检查保持向后兼容
-    if (!checkAccess(store.state.user.loginUser, item?.meta?.access as string)) {
-      return false;
-    }
-    return true;
-  });
-
-  // 基于新权限系统的额外过滤
-  if (loginUser?.userName !== '未登录') {
-    filteredRoutes = filteredRoutes.filter((item) => {
-      // 对特定路由进行更精细的权限控制
-      switch (item.path) {
-        case '/add/question':
-        case '/manage/question/':
-          // 题目管理需要question_manage权限
-          return isAdmin.value; // 暂时使用角色检查，后续可扩展为具体权限检查
-
-        case '/add/contest':
-        case '/manage/contest':
-          // 竞赛管理需要contest_manage权限
-          return isAdmin.value;
-
-        case '/add/announcement':
-        case '/manage/announcement/':
-          // 公告管理需要announcement_manage权限
-          return isAdmin.value;
-
-        case '/admin/message/send':
-          // 消息发送需要message_manage权限
-          return isAdmin.value;
-
-        case '/permission':
-          // 权限管理需要admin或super_admin角色
-          return isAdmin.value;
-
-        default:
-          return true;
-      }
-    });
-  }
-
-  // 动态添加基于权限的菜单项
-  const dynamicMenuItems = [];
-
-  // 添加权限管理菜单（仅管理员和超级管理员可见）
-  if (isAdmin.value && loginUser?.userName !== '未登录') {
-    const hasPermissionRoute = filteredRoutes.some(route => route.path === '/permission');
-    if (!hasPermissionRoute) {
-      dynamicMenuItems.push({
-        path: '/permission',
-        name: '权限管理',
-        component: () => import('@/views/permission/PermissionManagement.vue'),
-        meta: {
-          access: 'admin'
-        }
-      });
-    }
-  }
-
-  // 插入动态菜单项到合适的位置
-  if (dynamicMenuItems.length > 0) {
-    // 找到合适的插入位置（在用户相关菜单之前）
-    const insertIndex = filteredRoutes.findIndex(route =>
-      route.path === '/workplace' || route.path === '/user'
-    );
-
-    if (insertIndex !== -1) {
-      filteredRoutes.splice(insertIndex, 0, ...dynamicMenuItems);
-    } else {
-      filteredRoutes.push(...dynamicMenuItems);
-    }
-  }
-
-  return filteredRoutes;
+const isSuperAdminForDistributed = computed(() => {
+  return checkSuperAdmin(loginUser.value as any);
 });
 
-// 默认主页
-const selectedKeys = ref(["/"]);
-
-// 路由跳转
-router.afterEach((to, from, failure) => {
-  selectedKeys.value = [to.path];
+const userInitial = computed(() => {
+  const name = loginUser.value.userName || "U";
+  return name.slice(0, 1).toUpperCase();
 });
 
-// 获取菜单图标
-const getMenuIcon = (path: string) => {
-  const iconMap: { [key: string]: any } = {
-    '/': IconHome,
-    '/questions': IconCode,
-    '/problemSets': IconBook,
-    '/posts': IconMessage,
-    '/workplace': IconTrophy,
-    '/messages': IconNotification,
-    '/user': IconUserGroup,
-    '/permission': IconSafe
-  };
-  return iconMap[path] || IconHome;
-};
+const roleLabel = computed(() => {
+  const role = loginUser.value.userRole;
+  if (role === "super_admin") return "超级管理员";
+  if (role === "admin") return "管理员";
+  return "普通用户";
+});
 
-const doMenuClick = (key: string) => {
-  router.push({
-    path: key,
-  });
-};
+const coreNavItems = [
+  { path: "/", label: "首页", icon: IconHome },
+  { path: "/questions", label: "题库", icon: IconCode },
+  { path: "/problemSets", label: "题单", icon: IconBook },
+  { path: "/contests", label: "竞赛", icon: IconTrophy },
+  { path: "/question_submit", label: "提交记录", icon: IconHistory },
+  { path: "/announcements", label: "公告", icon: IconNotification },
+];
 
-// 跳转到消息中心
-const goToMessages = () => {
-  router.push('/messages');
-};
+const adminNavItems = [
+  { path: "/manage/question/", label: "题目管理", icon: IconList },
+  { path: "/add/question", label: "创建题目", icon: IconPlusCircle },
+  { path: "/manage/contest", label: "竞赛管理", icon: IconTrophy },
+  { path: "/add/contest", label: "创建竞赛", icon: IconPlus },
+  { path: "/manage/announcement/", label: "公告管理", icon: IconNotification },
+  { path: "/admin/message/send", label: "消息群发", icon: IconSend },
+  { path: "/permission", label: "权限管理", icon: IconSafe },
+];
 
-// 跳转到首页
-const goHome = () => {
-  router.push('/');
-};
-
-// 跳转到登录页
-const goToLogin = () => {
-  router.push('/user/login');
-};
-
-// 跳转到注册页
-const goToRegister = () => {
-  router.push('/user/register');
-};
-
-// 跳转到个人中心
-const goToProfile = () => {
-  router.push('/workplace');
-};
-
-// 跳转到设置页
-const goToSettings = () => {
-  router.push('/settings');
-};
-
-// 跳转到权限管理页面
-const goToPermissionManagement = () => {
-  router.push('/permission');
-};
-
-// 跳转到管理面板
-const goToAdminPanel = () => {
-  router.push('/manage/question/');
-};
-
-/**
- * 获取消息未读数量
- */
-const getUnreadMessageCount = async () => {
-  try {
-    // 使用新的统一消息API
-    const totalCount = store.state.message?.totalUnreadCount || 0;
-    unreadCount.value = totalCount;
-  } catch (error) {
-    console.error("获取未读消息数量失败", error);
+const isNavActive = (itemPath: string) => {
+  const current = route.path;
+  if (itemPath === "/") {
+    return current === "/";
   }
-};
-
-/**
- * 处理退出请求
- */
-const loginOut = async () => {
-  try {
-    await Service.userLogoutUsingPost();
-
-    // 退出登录后跳转到登录页面
-    await router.push({
-      path: "/",
-      replace: true,
-    });
-    message.success("退出成功！");
-    // 刷新页面
-    location.reload();
-  } catch (e) {
-    console.log("退出操作异常");
+  if (itemPath === "/questions") {
+    return current === "/questions" || current.startsWith("/view/question/");
   }
+  if (itemPath === "/contests") {
+    return current === "/contests" || current.startsWith("/contest/");
+  }
+  if (itemPath === "/problemSets") {
+    return current === "/problemSets" || current === "/manage/problemSets";
+  }
+  return current === itemPath || current.startsWith(`${itemPath}/`);
 };
 
-/**
- * 处理头像下拉框操作
- */
-const dropSubmit = () => {
-  if (store.state.user?.loginUser?.userName !== "未登录") {
-    visible.value = true;
+const navigateTo = (path: string) => {
+  router.push(path);
+};
+
+const handleMobileNav = (path: string) => {
+  mobileDrawerVisible.value = false;
+  router.push(path);
+};
+
+const openLogoutModal = () => {
+  if (isLoggedIn.value) {
+    logoutModalVisible.value = true;
   } else {
-    router.push({
-      path: "/user/login",
-      replace: true,
-    });
+    router.push("/user/login");
   }
 };
 
-// 监听消息模块的未读数量变化
-watch(
-  () => store.state.message?.totalUnreadCount,
-  (newCount) => {
-    if (newCount !== undefined) {
-      unreadCount.value = newCount;
-    }
-  },
-  { immediate: true }
-);
-
-// 监听用户权限变化，确保菜单及时更新
-watch(
-  () => store.state.user?.loginUser,
-  (newUser) => {
-    // 当用户信息变化时，权限相关的计算属性会自动更新
-    // 这里可以添加额外的逻辑，比如清空权限缓存等
-    console.log('用户信息已更新，菜单权限将自动刷新');
-  },
-  { deep: true }
-);
-
-// 组件挂载时初始化消息模块
-onMounted(async () => {
-  const userId = store.state.user?.loginUser?.id;
-  if (userId && userId !== "未登录") {
-    // 初始化消息模块
-    await store.dispatch('message/initialize', userId);
-    // 获取初始未读数量
-    getUnreadMessageCount();
+const confirmLogout = async () => {
+  try {
+    await userStore.logout();
+    logoutModalVisible.value = false;
+    message.success("已安全退出登录");
+    await router.replace("/");
+    return true;
+  } catch {
+    message.error("未能确认退出登录，请重试");
+    return false;
   }
-})
+};
+
+onMounted(async () => {
+  const userId = loginUser.value?.id;
+  if (userId && isLoggedIn.value) {
+    await messageStore.initialize(userId);
+  }
+});
 </script>
 
 <style lang="less" scoped>
-.modern-header {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  border-bottom: 1px solid rgba(30, 41, 59, 0.8);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+.soj-header {
   position: sticky;
   top: 0;
-  z-index: 1001;
-  backdrop-filter: blur(10px);
+  z-index: 1000;
+  height: var(--soj-header-height);
+  background-color: var(--soj-bg-surface);
+  border-bottom: 1px solid var(--soj-border);
+  width: 100%;
 }
 
-.header-container {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0 32px;
+.header-inner {
+  height: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 64px;
-  gap: 24px;
-  box-sizing: border-box;
-  overflow: hidden;
+  gap: 16px;
 }
 
-// Logo区域
-.logo-section {
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--soj-ink-primary);
   flex-shrink: 0;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  min-width: 160px;
-  padding: 8px 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 4px 6px 4px 0;
+  border-radius: var(--soj-radius-sm);
+  transition: opacity 0.15s ease;
 
   &:hover {
-    transform: translateY(-2px);
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.2);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    opacity: 0.85;
   }
 }
 
-.logo-wrapper {
-  display: flex;
+.brand-mark {
+  display: inline-flex;
   align-items: center;
-  gap: 14px;
-}
-
-.logo {
-  height: 36px;
-  width: 36px;
-  flex-shrink: 0;
-  border-radius: 6px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.title-container {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
   justify-content: center;
-  min-width: 0;
-}
+  width: 28px;
+  height: 28px;
+  border-radius: var(--soj-radius-sm);
+  background-color: var(--soj-accent);
+  color: #ffffff;
 
-.title {
-  font-size: 20px;
-  font-weight: 700;
-  background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  margin: 0;
-  line-height: 1.2;
-  white-space: nowrap;
-  letter-spacing: -0.5px;
-}
-
-.subtitle {
-  font-size: 11px;
-  color: #94a3b8;
-  margin: 0;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  letter-spacing: 0.5px;
-}
-
-// 导航区域
-.nav-section {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-  max-width: 800px;
-}
-
-.modern-menu {
-  background: transparent;
-  border: none;
-  padding: 0;
-  flex: 1;
-  display: flex;
-  justify-content: center;
-
-  :deep(.arco-menu) {
-    background: transparent;
-    border: none;
-    display: flex;
-    justify-content: center;
-    flex-wrap: nowrap;
-    width: auto;
-    height: auto;
-  }
-
-}
-
-// 导航项样式 - 重新设置
-.modern-menu {
-  :deep(.arco-menu-item) {
-    background: transparent;
-    border: none;
-    color: #cbd5e1;
-    margin: 0 4px;
-    border-radius: 10px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    flex-shrink: 0;
-    white-space: nowrap;
-    padding: 10px 18px;
-    font-size: 14px;
-    font-weight: 500;
-
-    &:hover {
-      background: rgba(59, 130, 246, 0.15);
-      color: #ffffff;
-      transform: translateY(-1px);
-      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
-
-      &::before {
-        left: 100%;
-      }
-    }
-
-    &.arco-menu-selected {
-      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
-
-      &:hover {
-        background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
-      }
-    }
+  &.small {
+    width: 24px;
+    height: 24px;
   }
 }
 
-.menu-item-content {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  width: 100%;
-  position: relative;
-  z-index: 1;
-}
-
-.menu-icon {
+.brand-icon {
   font-size: 16px;
-  flex-shrink: 0;
-  transition: transform 0.3s ease;
 }
 
-.menu-item-content:hover .menu-icon {
-  transform: scale(1.1);
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--soj-ink-primary);
 }
 
-.menu-text {
-  font-weight: 600;
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.primary-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
   min-width: 0;
-  letter-spacing: 0.3px;
+  margin-left: 8px;
 }
 
-// 消息中心区域
-.message-center {
-  display: flex;
+.nav-link {
+  display: inline-flex;
   align-items: center;
-  margin-right: 2px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--soj-radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--soj-ink-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
 
-  .message-btn {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    color: #cbd5e1;
-    padding: 10px;
-    border-radius: 12px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-
-    &:hover {
-      background: rgba(59, 130, 246, 0.15);
-      border-color: rgba(59, 130, 246, 0.3);
-      color: #ffffff;
-      transform: translateY(-1px);
-      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.2);
-    }
-
-    .message-icon {
-      font-size: 18px;
-    }
+  &:hover {
+    background-color: var(--soj-bg-hover);
+    color: var(--soj-ink-primary);
   }
 
-  .message-badge {
-    :deep(.arco-badge-number) {
-      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-      border-color: #0f172a;
-      font-size: 10px;
-      min-width: 16px;
-      height: 16px;
-      line-height: 14px;
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-    }
+  &.active {
+    background-color: var(--soj-accent-soft);
+    color: var(--soj-accent);
+    font-weight: 600;
   }
 }
 
-// 用户信息区域
-.user-section {
+.nav-icon {
+  font-size: 15px;
   flex-shrink: 0;
-  min-width: 140px;
-  max-width: 220px;
 }
 
-.user-info {
+.header-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--soj-radius-sm);
+  border: 1px solid var(--soj-border);
+  background-color: var(--soj-bg-subtle);
+  color: var(--soj-ink-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--soj-border-strong);
+    background-color: var(--soj-bg-hover);
+  }
+}
+
+.action-icon {
+  font-size: 14px;
+  color: var(--soj-accent);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--soj-radius-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--soj-ink-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background-color: var(--soj-bg-hover);
+    color: var(--soj-ink-primary);
+  }
+}
+
+.message-slot {
+  display: flex;
+  align-items: center;
+}
+
+.user-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--soj-radius-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--soj-ink-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--soj-bg-hover);
+    border-color: var(--soj-border);
+  }
 }
 
 .user-avatar {
-  border: 2px solid rgba(59, 130, 246, 0.4);
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background-color: var(--soj-accent-soft);
+  color: var(--soj-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
 
-  &:hover {
-    border-color: rgba(59, 130, 246, 0.8);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-    transform: scale(1.08);
+.user-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--soj-ink-primary);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caret-icon {
+  font-size: 12px;
+  color: var(--soj-ink-muted);
+}
+
+.login-cta {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dropdown-group-label {
+  padding: 6px 12px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--soj-ink-muted);
+  letter-spacing: 0.04em;
+}
+
+.user-menu-header {
+  padding: 6px 12px;
+}
+
+.user-menu-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soj-ink-primary);
+}
+
+.user-menu-role {
+  font-size: 12px;
+  color: var(--soj-ink-muted);
+  margin-top: 2px;
+}
+
+.logout-option {
+  color: var(--soj-wa);
+}
+
+.logout-modal-body {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--soj-ink-secondary);
+
+  strong {
+    color: var(--soj-ink-primary);
   }
 }
 
-.user-dropdown {
-  cursor: pointer;
+.mobile-menu-btn {
+  display: none;
 }
 
-.user-profile {
+/* Mobile Drawer Styles */
+.drawer-brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  backdrop-filter: blur(10px);
-
-  &:hover {
-    background: rgba(59, 130, 246, 0.15);
-    border-color: rgba(59, 130, 246, 0.3);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
-  }
 }
 
-.username {
-  color: #f1f5f9;
+.drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drawer-section-title {
+  font-size: 11px;
   font-weight: 600;
-  font-size: 14px;
-  white-space: nowrap;
-  letter-spacing: 0.3px;
+  color: var(--soj-ink-muted);
+  padding: 4px 8px;
+  letter-spacing: 0.04em;
 }
 
-.dropdown-icon {
-  color: rgba(241, 245, 249, 0.7);
-  font-size: 12px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.user-profile:hover .dropdown-icon {
-  color: #f1f5f9;
-  transform: rotate(180deg) scale(1.1);
-}
-
-// 认证按钮
-.auth-buttons {
+.drawer-nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-}
-
-.login-btn {
-  color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(59, 130, 246, 0.3);
-  border-radius: 14px;
-  padding: 10px 18px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: var(--soj-radius-sm);
+  background: transparent;
+  color: var(--soj-ink-secondary);
   font-size: 14px;
   font-weight: 500;
-  backdrop-filter: blur(10px);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 
   &:hover {
-    color: #ffffff;
-    background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-    border-color: rgba(59, 130, 246, 0.6);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    background-color: var(--soj-bg-hover);
+    color: var(--soj-ink-primary);
+  }
+
+  &.active {
+    background-color: var(--soj-accent-soft);
+    color: var(--soj-accent);
+    font-weight: 600;
+  }
+
+  &.primary {
+    color: var(--soj-accent);
+    font-weight: 600;
+  }
+
+  &.danger {
+    color: var(--soj-wa);
   }
 }
 
-.register-btn {
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 12px;
-  padding: 6px 12px;
-  color: white;
-  transition: all 0.3s ease;
-  font-size: 14px;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.3);
-    border-color: rgba(255, 255, 255, 0.6);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  }
-}
-
-// 模态框样式
-.logout-modal {
-  :deep(.arco-modal-header) {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-    color: white;
+@media (max-width: 900px) {
+  .header-inner {
+    padding: 0 14px;
   }
 
-  :deep(.arco-modal-body) {
-    padding: 24px;
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-    color: #e2e8f0;
-  }
-
-  :deep(.arco-modal-footer) {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  }
-
-  :deep(.arco-modal-title) {
-    color: white;
-  }
-
-  :deep(.arco-btn) {
-    border-radius: 8px;
-  }
-
-  :deep(.arco-btn-primary) {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border: none;
-
-    &:hover {
-      background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
-    }
-  }
-
-  :deep(.arco-btn-secondary) {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #e2e8f0;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.2);
-      color: white;
-    }
-  }
-}
-
-.modal-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  color: rgb(0, 0, 0);
-}
-
-.warning-icon {
-  color: #fa8c16;
-  font-size: 18px;
-}
-
-.modal-content {
-  color: rgb(0, 0, 0);
-  line-height: 1.6;
-}
-
-
-// 用户下拉菜单样式
-.user-dropdown :deep(.arco-dropdown-menu) {
-  border-radius: 12px;
-  box-shadow:
-    0 20px 40px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(59, 130, 246, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  background:
-    linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
-  backdrop-filter: blur(24px) saturate(180%);
-  border: none;
-  padding: 6px;
-  min-width: 200px;
-  animation: dropdown-appear 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  transform-origin: top;
-
-  .arco-dropdown-option {
-    border-radius: 8px;
-    margin: 1px 0;
-    padding: 12px 16px;
-    color: #e2e8f0;
-
-    &:hover {
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(99, 102, 241, 0.15) 100%);
-      color: #ffffff;
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2);
-
-      &::before {
-        left: 100%;
-      }
-    }
-
-    &:active {
-      transform: translateY(0);
-      transition-duration: 0.1s;
-    }
-
-    .arco-dropdown-option-icon {
-      color: #60a5fa;
-      font-size: 16px;
-      transition: all 0.3s ease;
-      margin-right: 0;
-    }
-
-    &:hover .arco-dropdown-option-icon {
-      color: #3b82f6;
-      transform: scale(1.1) rotate(5deg);
-    }
-  }
-
-  .logout-option {
-    color: #f87171;
-    border-top: 1px solid rgba(248, 113, 113, 0.1);
-    margin-top: 4px;
-
-    &:hover {
-      background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(220, 38, 38, 0.15) 100%);
-      color: #fecaca;
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
-    }
-
-    .arco-dropdown-option-icon {
-      color: #f87171;
-    }
-
-    &:hover .arco-dropdown-option-icon {
-      color: #ef4444;
-      transform: scale(1.1) rotate(-5deg);
-    }
-  }
-
-  .arco-dropdown-divider {
-    background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.3), transparent);
-    margin: 6px 0;
-    height: 1px;
-    border: none;
-  }
-}
-
-@keyframes dropdown-appear {
-  0% {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.95);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-// 响应式设计
-@media (max-width: 1400px) {
-  .header-container {
-    padding: 0 24px;
-    gap: 20px;
-    max-width: none;
-  }
-
-  .logo-section {
-    min-width: 140px;
-    padding: 6px 12px;
-  }
-
-  .nav-section {
-    max-width: 600px;
-  }
-
-  .modern-menu {
-    :deep(.arco-menu-item) {
-      padding: 8px 14px;
-      font-size: 13px;
-    }
-  }
-
-  .menu-text {
-    font-size: 13px;
-  }
-
-  .menu-icon {
-    font-size: 14px;
-  }
-}
-
-@media (max-width: 1200px) {
-  .header-container {
-    padding: 0 20px;
-    gap: 16px;
-  }
-
-  .logo-section {
-    min-width: 120px;
-    padding: 6px 10px;
-  }
-
-  .logo {
-    height: 32px;
-    width: 32px;
-  }
-
-  .title {
-    font-size: 18px;
-  }
-
-  .nav-section {
-    max-width: 500px;
-  }
-
-  .modern-menu {
-    padding: 0;
-
-    :deep(.arco-menu-item) {
-      padding: 8px 12px;
-      font-size: 13px;
-    }
-  }
-
-  .menu-text {
-    font-size: 12px;
-  }
-
-  .menu-icon {
-    font-size: 13px;
-  }
-
-  .user-section {
-    min-width: 120px;
-    max-width: 180px;
-  }
-
-  .user-profile {
-    padding: 6px 10px;
-  }
-}
-
-@media (max-width: 1000px) {
-  .header-container {
-    padding: 0 16px;
-    gap: 12px;
-    height: 60px;
-  }
-
-  .logo-section {
-    min-width: 100px;
-    padding: 4px 8px;
-  }
-
-  .logo {
-    height: 28px;
-    width: 28px;
-  }
-
-  .logo-wrapper {
-    gap: 10px;
-  }
-
-  .title {
-    font-size: 16px;
-  }
-
-  .subtitle {
-    font-size: 10px;
-  }
-
-  .nav-section {
-    max-width: 400px;
-  }
-
-  .modern-menu {
-    padding: 0;
-
-    :deep(.arco-menu-item) {
-      padding: 6px 10px;
-      font-size: 12px;
-    }
-  }
-
-  .menu-text {
-    font-size: 11px;
-  }
-
-  .menu-icon {
-    font-size: 12px;
-  }
-
-  .user-section {
-    min-width: 100px;
-    max-width: 150px;
-  }
-
-  .user-profile {
-    padding: 6px 8px;
-  }
-
-  .username {
-    font-size: 13px;
-  }
-}
-
-@media (max-width: 850px) {
-  .header-container {
-    padding: 0 10px;
-    gap: 8px;
-  }
-
-  .logo-section {
-    min-width: 70px;
-  }
-
-  .logo-wrapper {
-    gap: 8px;
-  }
-
-  .title {
-    font-size: 22px;
-  }
-
-  .subtitle {
-    font-size: 10px;
-  }
-
-  .nav-section {
-    max-width: 400px;
-  }
-
-  .menu-item-content {
-    padding: 2px 3px;
-    gap: 1px;
-  }
-
-  .menu-text {
-    font-size: 8px;
-  }
-
-  .menu-icon {
-    font-size: 8px;
-  }
-
-  .user-section {
-    min-width: 80px;
-    max-width: 140px;
-  }
-}
-
-@media (max-width: 768px) {
-  .header-container {
-    padding: 0 16px;
-    height: 56px;
-    gap: 16px;
-  }
-
-  .logo-section {
-    min-width: 120px;
-    padding: 4px 8px;
-  }
-
-  .logo {
-    height: 32px;
-    width: 32px;
-  }
-
-  .title {
-    font-size: 18px;
-  }
-
-  .subtitle {
-    font-size: 9px;
-  }
-
-  .nav-section {
+  .primary-nav,
+  .admin-trigger,
+  .user-name {
     display: none;
   }
 
-  .message-center {
-    margin-right: 12px;
-
-    .message-btn {
-      padding: 8px;
-
-      .message-icon {
-        font-size: 16px;
-      }
-    }
-  }
-
-  .user-profile {
-    padding: 6px 10px;
-    border-radius: 12px;
-  }
-
-  .username {
-    font-size: 13px;
-  }
-
-  .auth-buttons {
-    gap: 8px;
-  }
-
-  .login-btn {
-    padding: 8px 12px;
-    font-size: 13px;
-    border-radius: 12px;
-  }
-}
-
-@media (max-width: 480px) {
-  .header-container {
-    padding: 0 12px;
-    height: 52px;
-    gap: 12px;
-  }
-
-  .logo-section {
-    min-width: 100px;
-    padding: 3px 6px;
-  }
-
-  .logo {
-    height: 28px;
-    width: 28px;
-  }
-
-  .logo-wrapper {
-    gap: 8px;
-  }
-
-  .title {
-    font-size: 16px;
-  }
-
-  .subtitle {
-    font-size: 8px;
-  }
-
-  .message-center {
-    margin-right: 8px;
-
-    .message-btn {
-      padding: 6px;
-
-      .message-icon {
-        font-size: 14px;
-      }
-    }
-  }
-
-  .user-section {
-    min-width: 80px;
-    max-width: 120px;
-  }
-
-  .user-profile {
-    padding: 4px 8px;
-    gap: 6px;
-  }
-
-  .username {
-    font-size: 12px;
-  }
-
-  .auth-buttons {
-    gap: 6px;
-  }
-
-  .login-btn {
-    padding: 6px 10px;
-    font-size: 12px;
+  .mobile-menu-btn {
+    display: inline-flex;
   }
 }
 </style>

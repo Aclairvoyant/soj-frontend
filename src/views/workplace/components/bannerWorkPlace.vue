@@ -1,270 +1,141 @@
 <template>
-  <a-card class="welcome-banner" :bordered="false">
-    <div class="banner-content">
-      <div class="welcome-section">
-        <div class="welcome-icon">
-          <icon-sun />
-        </div>
-        <div class="welcome-text">
-          <a-typography-title :heading="4" class="welcome-title">
-            欢迎回来！{{ store.state.user.loginUser.userName }}
-          </a-typography-title>
-          <a-typography-text class="welcome-subtitle">
-              {{ dailyQuote }}
-            <a-spin v-if="loading" size="mini" class="quote-loading" />
-            <a-button 
-              v-show="!loading" 
-              type="text" 
-              size="mini" 
-              class="refresh-quote-btn"
-              @click="fetchDailyQuote"
-              title="换一句"
-            >
-              <template #icon>
-                <icon-refresh />
-              </template>
-            </a-button>
-          </a-typography-text>
-        </div>
+  <section class="welcome-banner">
+    <div class="welcome-left">
+      <div class="welcome-icon">
+        <icon-code-block />
       </div>
-      
+      <div class="welcome-text">
+        <h2 class="welcome-title">
+          你好，{{ userStore.loginUser.userName || "同学" }}
+        </h2>
+        <p class="welcome-quote">
+          <span>{{ dailyQuote }}</span>
+          <a-button
+            type="text"
+            size="mini"
+            :loading="loading"
+            class="quote-btn"
+            title="换一句"
+            @click="fetchDailyQuote"
+          >
+            <template #icon><icon-refresh /></template>
+          </a-button>
+        </p>
+      </div>
     </div>
-  </a-card>
+  </section>
 </template>
 
 <script lang="ts" setup>
-import axios from "axios";
-import store from "../../../store";
-import { ref, onMounted } from "vue";
+import { onMounted, ref } from "vue";
+import { IconCodeBlock, IconRefresh } from "@arco-design/web-vue/es/icon";
+import { useUserStore } from "@/stores";
 
-const dailyQuote = ref("今天也要加油哦！");
+const FALLBACK_QUOTES = [
+  "保持稳定节奏，每天解决一道有思考深度的算法题。",
+  "写出正确代码只是起点，理解复杂度与边界才是工程力。",
+  "把每一次 Wrong Answer 当作定位逻辑盲区的最佳反馈。",
+  "持续积累数据结构模板与解题直觉，长期复利自然显现。",
+];
+
+const userStore = useUserStore();
+const dailyQuote = ref(FALLBACK_QUOTES[0]);
 const loading = ref(false);
+let fallbackIndex = 0;
 
-// 获取每日一言
+const pickFallbackQuote = () => {
+  fallbackIndex = (fallbackIndex + 1) % FALLBACK_QUOTES.length;
+  dailyQuote.value = FALLBACK_QUOTES[fallbackIndex];
+};
+
 const fetchDailyQuote = async () => {
   loading.value = true;
   try {
-    // 尝试使用fetch API
-    const response = await fetch('https://v1.hitokoto.cn/?c=i&encode=json', {
-      method: 'GET',
-      mode: 'cors',
-      headers: {
-        'Accept': 'application/json',
-      }
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 3000);
+    const response = await fetch("https://v1.hitokoto.cn/?c=i&encode=json", {
+      method: "GET",
+      mode: "cors",
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
     });
-    
+    window.clearTimeout(timeoutId);
+
     if (response.ok) {
       const data = await response.json();
-      if (data && data.hitokoto) {
+      if (data?.hitokoto) {
         dailyQuote.value = data.hitokoto;
+        return;
       }
-    } else {
-      throw new Error('API请求失败');
     }
-  } catch (error) {
-    console.log('获取每日一言失败，尝试JSONP方式');
-    // 如果fetch失败，尝试JSONP方式
-    try {
-      const script = document.createElement('script');
-      const callbackName = 'hitokotoCallback_' + Date.now();
-      
-      // 创建全局回调函数
-      (window as any)[callbackName] = (data: any) => {
-        if (data && data.hitokoto) {
-          dailyQuote.value = data.hitokoto;
-        }
-        loading.value = false;
-        // 清理
-        if (document.head.contains(script)) {
-          document.head.removeChild(script);
-        }
-        delete (window as any)[callbackName];
-      };
-      
-      script.src = `https://v1.hitokoto.cn/?c=i&encode=json&callback=${callbackName}`;
-      script.onerror = () => {
-        console.log('JSONP也失败了，使用默认文案');
-        dailyQuote.value = "今天也要加油哦！";
-        loading.value = false;
-        if (document.head.contains(script)) {
-          document.head.removeChild(script);
-        }
-        delete (window as any)[callbackName];
-      };
-      
-      // 添加超时机制
-      const timeout = setTimeout(() => {
-        console.log('获取每日一言超时，使用默认文案');
-        dailyQuote.value = "今天也要加油哦！";
-        loading.value = false;
-        if (document.head.contains(script)) {
-          document.head.removeChild(script);
-        }
-        delete (window as any)[callbackName];
-      }, 5000);
-      
-      // 修改回调函数，清除超时
-      const originalCallback = (window as any)[callbackName];
-      (window as any)[callbackName] = (data: any) => {
-        clearTimeout(timeout);
-        originalCallback(data);
-      };
-      
-      document.head.appendChild(script);
-      return; // 如果是JSONP方式，不执行finally块
-    } catch (jsonpError) {
-      console.log('所有方法都失败了，使用默认文案');
-      dailyQuote.value = "今天也要加油哦！";
-    }
+    pickFallbackQuote();
+  } catch {
+    pickFallbackQuote();
+  } finally {
+    loading.value = false;
   }
-  
-  // 只有在非JSONP方式时才执行到这里
-  loading.value = false;
 };
+
+defineExpose({ refresh: fetchDailyQuote });
 
 onMounted(() => {
   fetchDailyQuote();
 });
 </script>
 
-<style scoped>
+<style lang="less" scoped>
 .welcome-banner {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 16px;
-  border: none;
-  overflow: hidden;
-  position: relative;
-}
-
-.welcome-banner::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="white" opacity="0.1"/><circle cx="75" cy="75" r="1" fill="white" opacity="0.1"/><circle cx="50" cy="10" r="0.5" fill="white" opacity="0.1"/><circle cx="10" cy="60" r="0.5" fill="white" opacity="0.1"/><circle cx="90" cy="40" r="0.5" fill="white" opacity="0.1"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
-  pointer-events: none;
-}
-
-.banner-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 24px;
-  position: relative;
-  z-index: 1;
+  padding: 16px 20px;
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
 }
 
-.welcome-section {
+.welcome-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  min-width: 0;
 }
 
 .welcome-icon {
-  width: 48px;
-  height: 48px;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--soj-radius-sm);
+  background: var(--soj-accent-soft);
+  color: var(--soj-accent);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
-  font-size: 24px;
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 20px;
+  flex-shrink: 0;
 }
 
 .welcome-text {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  min-width: 0;
 }
 
 .welcome-title {
-  margin: 0 !important;
-  color: #fff !important;
+  margin: 0 0 3px;
+  font-size: 16px;
   font-weight: 700;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  color: var(--soj-ink-primary);
 }
 
-.welcome-subtitle {
-  color: rgba(255, 255, 255, 0.9) !important;
-  font-size: 14px;
-  font-weight: 500;
+.welcome-quote {
+  margin: 0;
+  font-size: 13px;
+  color: var(--soj-ink-secondary);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
-.quote-loading {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-.refresh-quote-btn {
-  color: rgba(255, 255, 255, 0.7);
-  padding: 2px;
-  border-radius: 4px;
-  transition: all 0.3s ease;
-}
-
-.refresh-quote-btn:hover {
-  color: rgba(255, 255, 255, 1);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.banner-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.action-btn {
-  border-radius: 8px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.action-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-}
-
-.action-btn.secondary {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.3);
-}
-
-.action-btn.secondary:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .banner-content {
-    flex-direction: column;
-    gap: 16px;
-    text-align: center;
-  }
-  
-  .welcome-section {
-    flex-direction: column;
-    gap: 12px;
-  }
-  
-  .banner-actions {
-    width: 100%;
-    justify-content: center;
-  }
-  
-  .welcome-icon {
-    width: 40px;
-    height: 40px;
-    font-size: 20px;
-  }
+.quote-btn {
+  color: var(--soj-ink-muted);
 }
 </style>

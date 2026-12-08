@@ -43,7 +43,7 @@
                   取消报名
                 </a-button>
                 <a-button
-                  v-if="contest.status === 1 && contest.isRegistered"
+                  v-if="canAccessProblem"
                   type="primary"
                   size="large"
                   @click="enterContest"
@@ -51,10 +51,10 @@
                   <template #icon>
                     <icon-play-circle />
                   </template>
-                  进入比赛
+                  {{ activeVirtual ? '继续虚拟参赛' : '进入比赛' }}
                 </a-button>
                 <a-button
-                  v-else-if="contest.status === 1 && !contest.isRegistered"
+                  v-else-if="contest.status === 1 && !contest.isRegistered && canRegister"
                   type="primary"
                   size="large"
                   @click="handleRegister"
@@ -164,8 +164,8 @@
                 :scroll="{ x: 'max-content' }"
               >
                 <template #columns>
-                  <a-table-column title="序号" data-index="sortOrder" width="80" align="center" />
-                  <a-table-column title="题目标题" data-index="title" min-width="200">
+                  <a-table-column title="序号" data-index="sortOrder" :width="80" align="center" />
+                  <a-table-column title="题目标题" data-index="title" :min-width="200">
                     <template #cell="{ record }">
                       <a
                         class="problem-link"
@@ -182,8 +182,8 @@
                       </a>
                     </template>
                   </a-table-column>
-                  <a-table-column title="分值" data-index="score" width="80" align="center" />
-                  <a-table-column title="状态" width="120" align="center">
+                  <a-table-column title="分值" data-index="score" :width="80" align="center" />
+                  <a-table-column title="状态" :width="120" align="center">
                     <template #cell="{ record }">
                       <a-tag v-if="getProblemStatus(record.questionId)" :color="getProblemStatusColor(record.questionId)">
                         {{ getProblemStatusText(record.questionId) }}
@@ -296,6 +296,9 @@
       :ok-loading="startingVirtual"
     >
       <a-form :model="virtualForm" layout="vertical">
+        <a-form-item v-if="!contest?.isPublic" label="比赛密码">
+          <a-input-password v-model="virtualForm.password" placeholder="请输入比赛密码" />
+        </a-form-item>
         <a-form-item field="duration" label="参赛时长（分钟）" :rules="[{ required: true, message: '请输入参赛时长' }]">
           <a-input-number
             v-model="virtualForm.duration"
@@ -313,11 +316,13 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
+import { useUserStore } from '@/stores'
+import { useContestClock } from '@/hooks/useContestClock'
 import { useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { Service } from '../../../generated'
 import type { ContestVO, ContestQuestionVO } from '../../../generated'
-import moment from 'moment'
+import dayjs from '@/utils/dayjs'
 import MdViewerV3 from "@/components/MdViewerV3.vue";
 
 const route = useRoute()
@@ -325,6 +330,9 @@ const router = useRouter()
 
 // 数据状态
 const contest = ref<ContestVO>()
+const userStore = useUserStore()
+const virtualParticipation = ref<any>()
+const now = useContestClock(contest, () => loadContestDetail())
 const loading = ref(false)
 const registering = ref(false)
 const unregistering = ref(false)
@@ -342,7 +350,8 @@ const passwordForm = reactive({
 })
 
 const virtualForm = reactive({
-  duration: 0
+  duration: 0,
+  password: ''
 })
 
 // 新增计算属性用于题目访问提示
@@ -353,8 +362,10 @@ const getAccessMessage = computed(() => {
     return '比赛尚未开始'
   }
 
+  if (canAccessProblem.value) return ''
+
   if (contest.value.status === 2) {
-    return '比赛已结束'
+    return '比赛已结束，可开始虚拟参赛'
   }
 
   if (!contest.value.isRegistered) {
@@ -365,29 +376,18 @@ const getAccessMessage = computed(() => {
 })
 
 // 计算属性
-const canRegister = computed(() => {
-  if (!contest.value) return false
-  const now = moment()
-  const registerStart = contest.value.registerStartTime ? moment(contest.value.registerStartTime) : null
-  const registerEnd = contest.value.registerEndTime ? moment(contest.value.registerEndTime) : null
-
-  if (!registerStart || !registerEnd) return false
-  return now.isAfter(registerStart) && now.isBefore(registerEnd)
+const canRegister = computed(() => Boolean(contest.value?.canRegister))
+const activeVirtual = computed(() => {
+  const participation = virtualParticipation.value
+  if (participation?.status !== 1) return false
+  const end = participation.endTime
+    ? dayjs(participation.endTime).valueOf()
+    : dayjs(participation.startTime).add(participation.duration, 'minute').valueOf()
+  return Number.isFinite(end) && end > now.value
 })
-
-const canAccessProblem = computed(() => {
-  return contest.value?.isRegistered && contest.value?.status === 1
-})
-
-const canStartVirtual = computed(() => {
-  if (!contest.value) return false
-  const now = moment()
-  const virtualStart = contest.value.virtualStartTime ? moment(contest.value.virtualStartTime) : null
-  const virtualEnd = contest.value.virtualEndTime ? moment(contest.value.virtualEndTime) : null
-
-  if (!virtualStart || !virtualEnd) return false
-  return now.isAfter(virtualStart) && now.isBefore(virtualEnd)
-})
+const canAccessProblem = computed(() => activeVirtual.value
+  || Boolean(contest.value?.isRegistered && contest.value?.status === 1 && dayjs(contest.value.endTime).valueOf() > now.value))
+const canStartVirtual = computed(() => Boolean(contest.value?.canStartVirtual))
 
 const showCountdown = computed(() => {
   return contest.value && contest.value.status !== 2
@@ -404,13 +404,12 @@ const countdownText = computed(() => {
 
   if (!targetTime) return '时间未知'
 
-  const now = moment()
-  const target = moment(targetTime)
-  const diff = target.diff(now)
+  const target = dayjs(targetTime)
+  const diff = target.diff(dayjs(now.value))
 
   if (diff <= 0) return '已结束'
 
-  const duration = moment.duration(diff)
+  const duration = dayjs.duration(diff)
   const days = Math.floor(duration.asDays())
   const hours = duration.hours()
   const minutes = duration.minutes()
@@ -432,7 +431,7 @@ const getCountdownTarget = () => {
   const targetTime = contest.value.status === 0 ? contest.value.startTime : contest.value.endTime
   if (!targetTime) return Date.now() + 1000
 
-  return moment(targetTime).valueOf()
+  return dayjs(targetTime).valueOf()
 }
 
 // 获取当前时间
@@ -457,8 +456,13 @@ const loadContestDetail = async () => {
       contest.value = response.data
       virtualForm.duration = getContestDuration() || 180
 
-      // 加载比赛题目列表
-      await loadContestQuestions(contestId)
+      if (userStore.loginUser.id) {
+        const participation = await Service.getVirtualParticipationDetailUsingGet(contestId as any)
+        if (participation.code === 200) virtualParticipation.value = participation.data
+      }
+      // Load protected questions only when content is available to this visitor.
+      if (contest.value.status !== 0 && (contest.value.isPublic || contest.value.isRegistered || virtualParticipation.value || userStore.loginUser.userRole === 'admin'))
+        await loadContestQuestions(contestId)
 
       // 加载比赛提交记录
       await loadContestSubmissions(contestId)
@@ -493,7 +497,8 @@ const loadContestQuestions = async (contestId: string) => {
 // 加载比赛提交记录
 const loadContestSubmissions = async (contestId: string) => {
   try {
-    const response = await Service.getContestSubmissionsUsingGet(contestId as any)
+    if (!userStore.loginUser.id || (!contest.value?.isPublic && !contest.value?.isRegistered && !virtualParticipation.value)) return
+    const response = await Service.getUserSubmissionsUsingGet(contestId as any)
 
     if (response.code === 200 && response.data) {
       allSubmissions.value = response.data
@@ -574,7 +579,7 @@ const confirmPassword = async () => {
       passwordForm.password
     )
 
-    if (checkResponse.code === 200) {
+    if (checkResponse.code === 200 && checkResponse.data === true) {
       await registerContest(passwordForm.password)
     } else {
       Message.error('密码错误')
@@ -600,12 +605,13 @@ const confirmVirtualParticipation = async () => {
 
   startingVirtual.value = true
   try {
-    const response = await Service.startVirtualParticipationUsingPost(contest.value!.id as any)
+    const response = await Service.startVirtualParticipationUsingPost(contest.value!.id as any, virtualForm.password || undefined, virtualForm.duration)
 
     if (response.code === 200) {
       Message.success('虚拟参赛开始！')
       virtualModalVisible.value = false
-      // 跳转到比赛页面
+      virtualParticipation.value = response.data
+      await loadContestDetail()
       enterContest()
     } else {
       Message.error(response.message || '开始虚拟参赛失败')
@@ -628,13 +634,13 @@ const enterContest = () => {
   }
 
   // 检查比赛状态
-  if (contest.value.status !== 1) {
+  if (!canAccessProblem.value) {
     Message.warning('比赛尚未开始或已结束')
     return
   }
 
   // 检查是否已报名
-  if (!contest.value.isRegistered) {
+  if (!contest.value.isRegistered && !virtualParticipation.value) {
     Message.warning('您尚未报名参赛，请先完成报名')
     return
   }
@@ -667,7 +673,7 @@ const goToProblem = (problem: ContestQuestionVO) => {
     return
   }
 
-  if (contest.value.status === 2) {
+  if (contest.value.status === 2 && !canAccessProblem.value) {
     Message.warning({
       content: '比赛已结束，无法进入题目',
       duration: 3000
@@ -676,7 +682,7 @@ const goToProblem = (problem: ContestQuestionVO) => {
   }
 
   // 检查是否已报名
-  if (!contest.value.isRegistered) {
+  if (!contest.value.isRegistered && !virtualParticipation.value) {
     Message.warning({
       content: '您尚未报名参赛，请先完成报名才能进入题目',
       duration: 4000
@@ -716,7 +722,7 @@ const getContestStatusColor = (status?: number) => {
 
 const formatDateTime = (dateTime?: string) => {
   if (!dateTime) return '未知时间'
-  return moment(dateTime).format('YYYY-MM-DD HH:mm')
+  return dayjs(dateTime).format('YYYY-MM-DD HH:mm')
 }
 
 const getProblemStatus = (problemId?: any) => {
@@ -746,9 +752,9 @@ const getProblemStatusText = (problemId?: any) => {
 // 计算比赛时长
 const getContestDuration = () => {
   if (!contest.value?.startTime || !contest.value?.endTime) return 0
-  const start = moment(contest.value.startTime)
-  const end = moment(contest.value.endTime)
-  return Math.floor(end.diff(start, 'minutes'))
+  const start = dayjs(contest.value.startTime)
+  const end = dayjs(contest.value.endTime)
+  return Math.floor(end.diff(start, 'minute'))
 }
 
 // 页面加载
@@ -759,7 +765,7 @@ onMounted(() => {
 
 <style scoped lang="less">
 .contest-detail-view {
-  background: #f5f5f5;
+  background-color: var(--soj-bg-page);
   min-height: 100vh;
 }
 
@@ -781,7 +787,7 @@ onMounted(() => {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 
   .header-background {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--soj-accent);
     color: white;
 
     .header-content {

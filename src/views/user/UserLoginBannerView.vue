@@ -1,28 +1,32 @@
 <template>
   <div class="banner">
     <div class="banner-inner">
-      <div class="banner-header">
-        <h1 class="banner-title">欢迎来到 SOJ</h1>
-        <p class="banner-subtitle">在线判题系统，提升你的编程技能</p>
-      </div>
-      
-      <div class="banner-content">
-        <div class="banner-image">
-          <img src="@/assets/login-banner.png" alt="banner" />
+      <div class="banner-eyebrow font-mono">SOJ · ONLINE JUDGE</div>
+      <h1 class="banner-title">面向算法竞赛与日常刷题的<br />高性能在线评测平台</h1>
+      <p class="banner-subtitle">
+        支持多语言容器隔离评测、ACM / OI / IOI 三赛制实时榜单与分布式判题集群调度。
+      </p>
+
+      <div class="banner-highlights">
+        <div class="highlight-card">
+          <icon-code class="highlight-icon" />
+          <div>
+            <div class="highlight-title">沉浸式分栏 IDE</div>
+            <div class="highlight-desc">Monaco 编辑器、多语言模板、本地草稿与实时自测控制台</div>
+          </div>
         </div>
-        
-        <div class="banner-features">
-          <div class="feature-item">
-            <icon-check-circle class="feature-icon" />
-            <span>实时判题</span>
+        <div class="highlight-card">
+          <icon-trophy class="highlight-icon" />
+          <div>
+            <div class="highlight-title">多赛制竞赛系统</div>
+            <div class="highlight-desc">完整覆盖 ACM 罚时榜、OI / IOI 子任务计分与虚拟参赛</div>
           </div>
-          <div class="feature-item">
-            <icon-check-circle class="feature-icon" />
-            <span>多语言支持</span>
-          </div>
-          <div class="feature-item">
-            <icon-check-circle class="feature-icon" />
-            <span>社区交流</span>
+        </div>
+        <div class="highlight-card">
+          <icon-cloud class="highlight-icon" />
+          <div>
+            <div class="highlight-title">分布式安全沙箱</div>
+            <div class="highlight-desc">容器隔离执行与负载均衡调度，稳定支撑高并发评测</div>
           </div>
         </div>
       </div>
@@ -31,158 +35,78 @@
 </template>
 
 <script lang="ts" setup>
-// 移除轮播相关代码，简化组件
+import { IconCode, IconTrophy, IconCloud } from "@arco-design/web-vue/es/icon";
 </script>
 
 <style lang="less" scoped>
 .banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 40px 0;
-
-  &-inner {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
+  width: 100%;
+  padding: 12px 0;
 }
 
-.banner-header {
-  margin-bottom: 40px;
-  animation: fadeInUp 1s ease-out;
+.banner-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.banner-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--soj-accent);
 }
 
 .banner-title {
-  color: #fff;
-  font-size: 48px;
-  font-weight: 800;
-  margin: 0 0 16px 0;
-  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
-  background: linear-gradient(135deg, #fff 0%, #e0e7ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.28;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--soj-ink-primary);
 }
 
 .banner-subtitle {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 18px;
-  font-weight: 400;
   margin: 0;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--soj-ink-secondary);
 }
 
-.banner-content {
+.banner-highlights {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 40px;
-  animation: fadeInUp 1s ease-out 0.3s both;
+  gap: 12px;
+  margin-top: 8px;
 }
 
-.banner-image {
-  width: 320px;
-  height: 240px;
+.highlight-card {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  
-  img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.3));
-    animation: float 3s ease-in-out infinite;
-  }
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
 }
 
-.banner-features {
-  display: flex;
-  gap: 32px;
-  flex-wrap: wrap;
-  justify-content: center;
-  animation: fadeInUp 1s ease-out 0.6s both;
+.highlight-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 18px;
+  color: var(--soj-accent);
 }
 
-.feature-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 25px;
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
-  font-weight: 500;
+.highlight-title {
   font-size: 14px;
-  transition: all 0.3s ease;
-  
-  &:hover {
-    background: rgba(255, 255, 255, 0.2);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-  }
+  font-weight: 600;
+  color: var(--soj-ink-primary);
 }
 
-.feature-icon {
-  color: #4ade80;
-  font-size: 16px;
-}
-
-// 动画效果
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
-}
-
-// 响应式设计
-@media (max-width: 768px) {
-  .banner {
-    padding: 20px 0;
-  }
-  
-  .banner-title {
-    font-size: 36px;
-  }
-  
-  .banner-subtitle {
-    font-size: 16px;
-  }
-  
-  .banner-image {
-    width: 240px;
-    height: 180px;
-  }
-  
-  .banner-features {
-    gap: 16px;
-  }
-  
-  .feature-item {
-    padding: 8px 16px;
-    font-size: 12px;
-  }
+.highlight-desc {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--soj-ink-secondary);
+  line-height: 1.5;
 }
 </style>

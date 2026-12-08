@@ -144,7 +144,7 @@ export interface MessageSendRequest {
   messageType?: string;
   priority?: string;      // 后端使用string类型
   pushNotification?: boolean;
-  recipientIds?: Array<number>;
+  recipientIds?: Array<number|string>;
   scheduledTime?: number;
   sendMode?: string;
   title?: string;

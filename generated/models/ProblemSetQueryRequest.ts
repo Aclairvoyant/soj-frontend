@@ -11,6 +11,6 @@ export type ProblemSetQueryRequest = {
     pageSize?: number;
     sortField?: string;
     sortOrder?: string;
-    userId?: number;
+    userId?: number | string;
 };
 

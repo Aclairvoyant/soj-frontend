@@ -1,0 +1,324 @@
+/* 1. 页面根容器与节奏 */
+.dist-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* 2. 统一页面头部（对齐 QuestionSubmitView / QuestionsView） */
+.dist-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.dist-header-main {
+  min-width: 0;
+}
+.dist-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dist-page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--soj-ink-primary);
+}
+.dist-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--soj-accent-soft);
+  color: var(--soj-accent);
+  font-variant-numeric: tabular-nums;
+}
+.dist-page-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--soj-ink-muted);
+}
+.dist-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 3. KPI 指标卡网格与卡片 */
+.dist-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.dist-kpi-grid--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.dist-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--soj-border-strong);
+  }
+}
+.dist-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dist-kpi-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--soj-ink-muted);
+}
+.dist-kpi-icon {
+  font-size: 16px;
+  color: var(--soj-ink-muted);
+}
+.dist-kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.dist-kpi-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--soj-ink-primary);
+}
+.dist-kpi-suffix {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--soj-ink-muted);
+}
+.dist-kpi-meta {
+  font-size: 12px;
+  color: var(--soj-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. 面板容器与一体化表格壳 */
+.dist-panel {
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
+  overflow: hidden;
+}
+.dist-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--soj-border);
+}
+.dist-panel-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soj-ink-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dist-panel-subtitle {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soj-ink-muted);
+}
+.dist-panel-body {
+  padding: 16px 18px;
+}
+.dist-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--soj-border);
+}
+.dist-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* 5. 语义状态胶囊（双主题自适应） */
+.dist-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--soj-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.dist-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.dist-tone-success { color: var(--soj-ac);      background: var(--soj-ac-bg); }
+.dist-tone-danger  { color: var(--soj-wa);      background: var(--soj-wa-bg); }
+.dist-tone-warning { color: var(--soj-tle);     background: var(--soj-tle-bg); }
+.dist-tone-info    { color: var(--soj-accent);  background: var(--soj-accent-soft); }
+.dist-tone-cyan    { color: var(--soj-ce);      background: var(--soj-ce-bg); }
+.dist-tone-purple  { color: var(--soj-mle);     background: var(--soj-mle-bg); }
+.dist-tone-orange  { color: var(--soj-re);      background: var(--soj-re-bg); }
+.dist-tone-muted   { color: var(--soj-pending); background: var(--soj-pending-bg); }
+
+/* 6. 技术标签 / 代码块 / JSON 预览（双主题自适应） */
+.dist-mono-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--soj-font-mono);
+  font-size: 12px;
+  color: var(--soj-ink-secondary);
+  background: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+}
+.dist-code-block {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--soj-radius-sm);
+  background: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+  color: var(--soj-ink-primary);
+  font-family: var(--soj-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 7. 细长进度条（替代臃肿的 Arco 默认进度条，或配合自定义样式） */
+.dist-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dist-meter-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.dist-meter-track {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--soj-bg-subtle);
+  overflow: hidden;
+}
+.dist-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--soj-accent);
+  transition: width 0.25s ease, background-color 0.2s ease;
+}
+
+/* 8. 响应式断点 */
+@media (max-width: 1200px) {
+  .dist-kpi-grid--5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 960px) {
+  .dist-kpi-grid,
+  .dist-kpi-grid--5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .dist-kpi-grid,
+  .dist-kpi-grid--5 {
+    grid-template-columns: 1fr;
+  }
+  .dist-toolbar-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+.dist-kpi-value,
+.dist-kpi-icon {
+  &[class*="dist-tone-"] { background: transparent; }
+}
+
+.dist-tone-success { --dist-tone-ink: var(--soj-ac); }
+.dist-tone-danger { --dist-tone-ink: var(--soj-wa); }
+.dist-tone-warning { --dist-tone-ink: var(--soj-tle); }
+.dist-tone-info { --dist-tone-ink: var(--soj-accent); }
+.dist-tone-cyan { --dist-tone-ink: var(--soj-ce); }
+.dist-tone-purple { --dist-tone-ink: var(--soj-mle); }
+.dist-tone-orange { --dist-tone-ink: var(--soj-re); }
+.dist-tone-muted { --dist-tone-ink: var(--soj-pending); }
+
+.dist-meter-fill[class*="dist-tone-"] { background: var(--dist-tone-ink); }
+.dist-panel, .dist-table-shell { min-width: 0; }
+.dist-table-shell .arco-table-th .arco-table-cell { padding: 10px 14px; }
+.dist-table-shell .arco-table-empty { padding-block: 20px; }
+.dist-panel > .arco-tabs > .arco-tabs-nav { padding-inline: 18px; }
+.dist-panel > .arco-tabs > .arco-tabs-nav::before { background: var(--soj-border); }
+.dist-modal .arco-modal-header { border-color: var(--soj-border); }
+.dist-page .arco-descriptions-item-label,
+.dist-modal .arco-descriptions-item-label { color: var(--soj-ink-muted); }
+.dist-header-actions { max-width: 100%; }
+.dist-panel-title, .dist-panel-subtitle { min-width: 0; }
+.dist-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.dist-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dist-subtle {
+  min-width: 0;
+  padding: 12px;
+  background: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-sm);
+}
+.dist-subheading { margin: 0 0 10px; color: var(--soj-ink-primary); font-size: 13px; font-weight: 600; }
+.dist-muted { color: var(--soj-ink-muted); }
+.dist-control { width: min(180px, 100%); }
+.dist-empty { padding: 24px 16px; }
+.dist-tabs-count { margin-left: 6px; color: var(--soj-ink-muted); font-size: 12px; }
+.dist-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.dist-form-tip { margin: 6px 0 0; color: var(--soj-ink-muted); font-size: 12px; }
+
+@media (max-width: 900px) {
+  .dist-grid-2 { grid-template-columns: 1fr; }
+}
+
+.dist-id, .dist-chips .dist-mono-chip { white-space: nowrap; }
+
+@media (max-width: 600px) {
+  .dist-table-shell .arco-table-col-fixed-right { position: static; }
+  .dist-table-shell .arco-table-col-fixed-right-first::after { display: none; }
+}

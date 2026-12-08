@@ -3,6 +3,7 @@
 /* tslint:disable */
 /* eslint-disable */
 export type ContestQueryRequest = {
+    onlyRegistered?: boolean;
     allowVirtual?: number;
     creatorId?: number;
     current?: number;

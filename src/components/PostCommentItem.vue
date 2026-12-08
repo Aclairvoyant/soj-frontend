@@ -1,97 +1,102 @@
 <template>
-  <div class="comment-container">
-    <div class="comment-main">
+  <article class="comment-thread" :data-comment-id="thread.id">
+    <!-- 顶级评论主体 -->
+    <div class="comment-row is-root">
       <div class="comment-avatar">
-        <a-avatar :size="40">
-          <img v-if="comment.userAvatar" :src="comment.userAvatar" alt="avatar" />
+        <a-avatar :size="36" shape="circle" class="avatar-el">
+          <img v-if="thread.userAvatar" :src="thread.userAvatar" :alt="thread.userName" />
+          <span v-else>{{ getInitial(thread.userName) }}</span>
         </a-avatar>
       </div>
 
-      <div class="comment-content">
-        <div class="comment-header">
-          <span class="comment-author">{{ comment.userName }}</span>
-          <span class="comment-time">{{ formatTime(comment.createTime) }}</span>
+      <div class="comment-body-col">
+        <div class="comment-meta">
+          <span class="comment-author">{{ thread.userName }}</span>
+          <span v-if="isPostAuthor(thread.userId)" class="author-badge">作者</span>
+          <span class="comment-time tabular-nums" :title="formatFullTime(thread.createTime)">
+            {{ formatTime(thread.createTime) }}
+          </span>
         </div>
 
-        <div class="comment-body">
-          <MdViewerV3 :value="comment.content" />
+        <div class="comment-markdown">
+          <MdViewerV3 :value="thread.content" />
         </div>
 
         <div class="comment-actions">
           <a-button
             type="text"
-            size="small"
-            @click="toggleReply"
+            size="mini"
             class="action-btn"
-            :class="{ active: showReply }"
+            :class="{ active: activeReplyTargetId === thread.id }"
+            @click="openReplyForm(thread)"
           >
-            <template #icon>
-              <icon-message />
-            </template>
-            {{ showReply ? '取消回复' : '回复' }}
+            <template #icon><icon-message /></template>
+            {{ activeReplyTargetId === thread.id ? "取消回复" : "回复" }}
           </a-button>
 
           <a-button
+            v-if="thread.totalReplyCount > 0"
             type="text"
-            size="small"
-            @click="toggleLike"
-            class="action-btn like-btn"
-            :class="{ liked: isLiked }"
-          >
-            <template #icon>
-              <icon-heart :class="{ 'heart-filled': isLiked }" />
-            </template>
-            {{ likeCount }}
-          </a-button>
-
-          <!-- 折叠/展开子评论按钮 -->
-          <a-button
-            v-if="comment.children && comment.children.length > 0"
-            type="text"
-            size="small"
+            size="mini"
+            class="action-btn"
             @click="toggleCollapse"
-            class="action-btn collapse-btn"
-            :class="{ collapsed: isCollapsed }"
           >
             <template #icon>
-              <icon-down :class="{ 'rotate-180': !isCollapsed }" />
+              <icon-down class="collapse-chevron" :class="{ rotated: !isCollapsed }" />
             </template>
-            {{ isCollapsed ? '展开' : '折叠' }}{{ comment.children.length }}条回复
+            {{ isCollapsed ? "展开" : "收起" }} {{ thread.totalReplyCount }} 条回复
           </a-button>
+
+          <a-popconfirm
+            v-if="canDelete(thread)"
+            :content="deleteConfirmText(thread)"
+            type="warning"
+            ok-text="确认删除"
+            cancel-text="取消"
+            @ok="handleDelete(thread.id)"
+          >
+            <a-button
+              type="text"
+              size="mini"
+              class="action-btn danger-btn"
+              :loading="deletingId === thread.id"
+            >
+              <template #icon><icon-delete /></template>
+              删除
+            </a-button>
+          </a-popconfirm>
         </div>
 
-        <!-- Reply Form -->
-        <div v-if="showReply" class="reply-form">
-          <div class="reply-input-container">
-            <a-avatar :size="32" class="reply-avatar">
-              <img v-if="loginUser.userAvatar" :src="loginUser.userAvatar" alt="avatar" />
-
-
-            </a-avatar>
-
-            <div class="reply-editor">
-              <MdEditorV3
-                v-model="replyContent"
-                :height="200"
-                :toolbars="['bold', 'italic', 'code', 'link', 'quote']"
-                placeholder="写下你的回复..."
-              />
-            </div>
-          </div>
-
-          <div class="reply-actions">
-            <a-button @click="toggleReply" size="small">
-              取消
+        <!-- 顶级评论内联回复框 -->
+        <div v-if="activeReplyTargetId === thread.id" class="inline-reply-box">
+          <div class="reply-box-header">
+            <span class="reply-box-label">回复 @{{ activeReplyTargetName }}</span>
+            <a-button type="text" size="mini" class="preview-toggle" @click="previewMode = !previewMode">
+              {{ previewMode ? "返回编辑" : "预览 Markdown" }}
             </a-button>
+          </div>
+          <div v-if="previewMode" class="reply-preview-pane">
+            <MdViewerV3 :value="replyContent || '*暂无内容*'" />
+          </div>
+          <a-textarea
+            v-else
+            v-model="replyContent"
+            :placeholder="`回复 @${activeReplyTargetName}...（支持 Markdown，Ctrl/⌘ + Enter 发送）`"
+            :auto-size="{ minRows: 2, maxRows: 6 }"
+            :max-length="2000"
+            show-word-limit
+            @keydown.ctrl.enter.prevent="handleSubmitReply"
+            @keydown.meta.enter.prevent="handleSubmitReply"
+          />
+          <div class="reply-box-actions">
+            <a-button size="small" @click="closeReplyForm">取消</a-button>
             <a-button
               type="primary"
-              @click="submitReply"
               size="small"
-              :loading="replyLoading"
+              :loading="replySubmitting"
+              @click="handleSubmitReply"
             >
-              <template #icon>
-                <icon-send />
-              </template>
+              <template #icon><icon-send /></template>
               发布回复
             </a-button>
           </div>
@@ -99,453 +104,530 @@
       </div>
     </div>
 
-    <!-- Nested Comments - Recursive Rendering -->
-    <div v-if="comment.children && comment.children.length > 0 && !isCollapsed" class="nested-comments">
-      <PostCommentItem
-        v-for="childComment in comment.children"
-        :key="childComment.id"
-        :comment="childComment"
-        :depth="depth + 1"
-        class="nested-comment"
-      />
+    <!-- 2 层扁平子评论区（容纳任意深度的嵌套回复，避免深层缩进挤压页面） -->
+    <div v-if="thread.totalReplyCount > 0 && !isCollapsed" class="sub-comments-panel">
+      <div
+        v-for="reply in visibleReplies"
+        :key="reply.id"
+        class="sub-comment-item"
+        :data-comment-id="reply.id"
+        :data-parent-id="reply.parentId || ''"
+        :data-depth="reply.depth"
+      >
+        <div class="comment-row is-reply">
+          <div class="comment-avatar">
+            <a-avatar :size="28" shape="circle" class="avatar-el is-small">
+              <img v-if="reply.userAvatar" :src="reply.userAvatar" :alt="reply.userName" />
+              <span v-else>{{ getInitial(reply.userName) }}</span>
+            </a-avatar>
+          </div>
+
+          <div class="comment-body-col">
+            <div class="comment-meta">
+              <span class="comment-author">{{ reply.userName }}</span>
+              <span v-if="isPostAuthor(reply.userId)" class="author-badge">作者</span>
+              <span
+                v-if="!reply.isDirectReplyToRoot && reply.replyToUserName"
+                class="reply-target"
+              >
+                回复 <span class="reply-mention">@{{ reply.replyToUserName }}</span>
+              </span>
+              <span class="comment-time tabular-nums" :title="formatFullTime(reply.createTime)">
+                {{ formatTime(reply.createTime) }}
+              </span>
+            </div>
+
+            <div class="comment-markdown">
+              <MdViewerV3 :value="reply.content" />
+            </div>
+
+            <div class="comment-actions">
+              <a-button
+                type="text"
+                size="mini"
+                class="action-btn"
+                :class="{ active: activeReplyTargetId === reply.id }"
+                @click="openReplyForm(reply)"
+              >
+                <template #icon><icon-message /></template>
+                {{ activeReplyTargetId === reply.id ? "取消回复" : "回复" }}
+              </a-button>
+
+              <a-popconfirm
+                v-if="canDelete(reply)"
+                :content="deleteConfirmText(reply)"
+                type="warning"
+                ok-text="确认删除"
+                cancel-text="取消"
+                @ok="handleDelete(reply.id)"
+              >
+                <a-button
+                  type="text"
+                  size="mini"
+                  class="action-btn danger-btn"
+                  :loading="deletingId === reply.id"
+                >
+                  <template #icon><icon-delete /></template>
+                  删除
+                </a-button>
+              </a-popconfirm>
+            </div>
+
+            <!-- 子评论内联回复框（提交时携带该子评论的精确 parentId） -->
+            <div v-if="activeReplyTargetId === reply.id" class="inline-reply-box">
+              <div class="reply-box-header">
+                <span class="reply-box-label">回复 @{{ activeReplyTargetName }}</span>
+                <a-button
+                  type="text"
+                  size="mini"
+                  class="preview-toggle"
+                  @click="previewMode = !previewMode"
+                >
+                  {{ previewMode ? "返回编辑" : "预览 Markdown" }}
+                </a-button>
+              </div>
+              <div v-if="previewMode" class="reply-preview-pane">
+                <MdViewerV3 :value="replyContent || '*暂无内容*'" />
+              </div>
+              <a-textarea
+                v-else
+                v-model="replyContent"
+                :placeholder="`回复 @${activeReplyTargetName}...（支持 Markdown，Ctrl/⌘ + Enter 发送）`"
+                :auto-size="{ minRows: 2, maxRows: 6 }"
+                :max-length="2000"
+                show-word-limit
+                @keydown.ctrl.enter.prevent="handleSubmitReply"
+                @keydown.meta.enter.prevent="handleSubmitReply"
+              />
+              <div class="reply-box-actions">
+                <a-button size="small" @click="closeReplyForm">取消</a-button>
+                <a-button
+                  type="primary"
+                  size="small"
+                  :loading="replySubmitting"
+                  @click="handleSubmitReply"
+                >
+                  <template #icon><icon-send /></template>
+                  发布回复
+                </a-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 超过默认展示条数时显示折叠/展开更多按钮 -->
+      <div v-if="thread.totalReplyCount > DEFAULT_VISIBLE_REPLIES" class="replies-footer">
+        <a-button
+          type="text"
+          size="mini"
+          class="expand-more-btn"
+          @click="showAllReplies = !showAllReplies"
+        >
+          {{
+            showAllReplies
+              ? "收起多余回复"
+              : `展开其余 ${thread.totalReplyCount - DEFAULT_VISIBLE_REPLIES} 条回复`
+          }}
+        </a-button>
+      </div>
     </div>
-  </div>
+  </article>
 </template>
 
 <script setup lang="ts">
-import { defineProps, ref, computed, withDefaults } from 'vue';
-import moment from 'moment';
-import { useStore } from 'vuex';
-import { Message } from '@arco-design/web-vue';
+import { computed, ref } from "vue";
+import { Message } from "@arco-design/web-vue";
 import {
-  IconUser,
+  IconDelete,
+  IconDown,
   IconMessage,
-  IconHeart,
   IconSend,
-  IconDown
-} from '@arco-design/web-vue/es/icon';
-import MdEditorV3 from '@/components/MdEditorV3.vue';
-import MdViewerV3 from '@/components/MdViewerV3.vue';
-import { Service } from '../../generated';
+} from "@arco-design/web-vue/es/icon";
+import dayjs from "@/utils/dayjs";
+import MdViewerV3 from "@/components/MdViewerV3.vue";
+import type { CommentThread, NormalizedPostComment } from "@/utils/commentTree";
 
-interface Comment {
-  id: number;
-  content: string;
-  userName: string;
-  userAvatar?: string;
-  createTime: string;
-  parentId?: number;
-  postId: number;
-  children?: Comment[];
-}
+const DEFAULT_VISIBLE_REPLIES = 3;
 
 interface Props {
-  comment: Comment;
-  depth?: number;
+  thread: CommentThread;
+  postAuthorId?: string;
+  currentUserId?: string;
+  isAdmin?: boolean;
+  onReplySubmit: (payload: {
+    parentId: string;
+    content: string;
+    replyToUserName: string;
+  }) => Promise<boolean>;
+  onDeleteComment: (commentId: string) => Promise<boolean>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  depth: 0
+  postAuthorId: "",
+  currentUserId: "",
+  isAdmin: false,
 });
 
-const store = useStore();
-const loginUser = store.state.user?.loginUser;
-
-const showReply = ref(false);
-const replyContent = ref('');
-const replyLoading = ref(false);
-const isLiked = ref(false);
-const likeCount = ref(Math.floor(Math.random() * 10)); // Mock like count
 const isCollapsed = ref(false);
+const showAllReplies = ref(false);
+const activeReplyTargetId = ref<string | null>(null);
+const activeReplyTargetName = ref("");
+const replyContent = ref("");
+const previewMode = ref(false);
+const replySubmitting = ref(false);
+const deletingId = ref<string | null>(null);
 
-const formatTime = (time: string) => {
-  const now = moment();
-  const commentTime = moment(time);
-  const diffMinutes = now.diff(commentTime, 'minutes');
-
-  if (diffMinutes < 1) return '刚刚';
-  if (diffMinutes < 60) return `${diffMinutes}分钟前`;
-  if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)}小时前`;
-  if (diffMinutes < 10080) return `${Math.floor(diffMinutes / 1440)}天前`;
-
-  return commentTime.format('YYYY-MM-DD HH:mm');
-};
-
-const toggleReply = () => {
-  showReply.value = !showReply.value;
-  if (!showReply.value) {
-    replyContent.value = '';
+const visibleReplies = computed(() => {
+  if (showAllReplies.value || props.thread.replies.length <= DEFAULT_VISIBLE_REPLIES) {
+    return props.thread.replies;
   }
+  return props.thread.replies.slice(0, DEFAULT_VISIBLE_REPLIES);
+});
+
+const getInitial = (name?: string) => (name || "匿").trim().slice(0, 1).toUpperCase();
+
+const isPostAuthor = (userId?: string) =>
+  Boolean(props.postAuthorId && userId && props.postAuthorId === userId);
+
+const canDelete = (item: NormalizedPostComment) => {
+  if (props.isAdmin) return true;
+  if (!props.currentUserId) return false;
+  if (item.userId && props.currentUserId === item.userId) return true;
+  if (props.postAuthorId && props.currentUserId === props.postAuthorId) return true;
+  return false;
 };
 
-const toggleLike = () => {
-  isLiked.value = !isLiked.value;
-  likeCount.value += isLiked.value ? 1 : -1;
+const deleteConfirmText = (item: NormalizedPostComment) => {
+  if (item.descendantCount > 0) {
+    return `删除该评论将同时删除其下 ${item.descendantCount} 条子回复，确认继续？`;
+  }
+  return "确认删除这条评论？";
+};
+
+const formatFullTime = (time?: string) => {
+  if (!time) return "";
+  const parsed = dayjs(time);
+  return parsed.isValid() ? parsed.format("YYYY-MM-DD HH:mm:ss") : time;
+};
+
+const formatTime = (time?: string) => {
+  if (!time) return "";
+  const parsed = dayjs(time);
+  if (!parsed.isValid()) return time;
+
+  const diffMinutes = dayjs().diff(parsed, "minute");
+  if (diffMinutes < 0) return parsed.format("YYYY-MM-DD HH:mm");
+  if (diffMinutes < 1) return "刚刚";
+  if (diffMinutes < 60) return `${diffMinutes} 分钟前`;
+  if (diffMinutes < 1440) return `${Math.floor(diffMinutes / 60)} 小时前`;
+  if (diffMinutes < 10080) return `${Math.floor(diffMinutes / 1440)} 天前`;
+  return parsed.format("YYYY-MM-DD HH:mm");
 };
 
 const toggleCollapse = () => {
   isCollapsed.value = !isCollapsed.value;
 };
 
-const submitReply = async () => {
+const openReplyForm = (target: NormalizedPostComment) => {
+  if (activeReplyTargetId.value === target.id) {
+    closeReplyForm();
+    return;
+  }
+  activeReplyTargetId.value = target.id;
+  activeReplyTargetName.value = target.userName || "匿名用户";
+  replyContent.value = "";
+  previewMode.value = false;
+};
+
+const closeReplyForm = () => {
+  activeReplyTargetId.value = null;
+  activeReplyTargetName.value = "";
+  replyContent.value = "";
+  previewMode.value = false;
+};
+
+const handleSubmitReply = async () => {
+  if (!activeReplyTargetId.value) return;
   if (!replyContent.value.trim()) {
-    Message.warning('回复内容不能为空');
+    Message.warning("回复内容不能为空");
     return;
   }
 
-  replyLoading.value = true;
+  replySubmitting.value = true;
   try {
-    const res = await Service.addCommentUsingPost({
-      content: replyContent.value,
-      parentId: props.comment.id,
-      postId: props.comment.postId,
+    const ok = await props.onReplySubmit({
+      parentId: activeReplyTargetId.value,
+      content: replyContent.value.trim(),
+      replyToUserName: activeReplyTargetName.value,
     });
-
-    if (res.code === 200) {
-      Message.success('回复成功');
-      replyContent.value = '';
-      showReply.value = false;
-      // Emit event to parent to refresh comments
-      // You might want to add an emit here if needed
-    } else {
-      Message.error('回复失败');
+    if (ok) {
+      closeReplyForm();
+      // 发布回复后自动展开当前线程，确保新回复立刻可见
+      isCollapsed.value = false;
+      showAllReplies.value = true;
     }
-  } catch (error) {
-    Message.error('回复失败');
   } finally {
-    replyLoading.value = false;
+    replySubmitting.value = false;
   }
 };
 
-// Calculate indent level for nested comments
-const indentLevel = computed(() => {
-  return Math.min(props.depth, 5); // Max indent level of 5
-});
+const handleDelete = async (commentId: string) => {
+  deletingId.value = commentId;
+  try {
+    const ok = await props.onDeleteComment(commentId);
+    if (ok && activeReplyTargetId.value === commentId) {
+      closeReplyForm();
+    }
+  } finally {
+    deletingId.value = null;
+  }
+};
 </script>
 
 <style lang="less" scoped>
-.comment-container {
-  margin-bottom: 16px;
+.comment-thread {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--soj-border);
 
-  &.nested-comment {
-    margin-left: calc(v-bind(indentLevel) * 24px);
+  &:first-child {
+    padding-top: 4px;
+  }
 
-    .comment-main {
-      background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-      border-left: 3px solid #3b82f6;
-
-      &::before {
-        background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-      }
-    }
+  &:last-child {
+    border-bottom: none;
+    padding-bottom: 4px;
   }
 }
 
-.comment-main {
+.comment-row {
   display: flex;
+  align-items: flex-start;
   gap: 12px;
-  padding: 16px;
-  background: rgba(255, 255, 255, 0.95);
-  border-radius: 16px;
-  border: 1px solid rgba(0, 0, 0, 0.05);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  overflow: hidden;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(135deg, #f9fafb 0%, #f3f4f6 100%);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    z-index: 0;
-  }
-
-  &:hover {
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
-    transform: translateY(-2px);
-    border-color: rgba(59, 130, 246, 0.3);
-
-    &::before {
-      opacity: 1;
-    }
-  }
-
-  > * {
-    position: relative;
-    z-index: 1;
-  }
 }
 
 .comment-avatar {
   flex-shrink: 0;
+  padding-top: 2px;
 
-  .arco-avatar {
-    border: 2px solid rgba(255, 255, 255, 0.8);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    transition: all 0.3s ease;
+  .avatar-el {
+    border: 1px solid var(--soj-border);
+    background: var(--soj-accent-soft);
+    color: var(--soj-accent);
+    font-weight: 600;
+    font-size: 14px;
 
-    &:hover {
-      transform: scale(1.05);
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+    &.is-small {
+      font-size: 12px;
     }
   }
 }
 
-.comment-content {
+.comment-body-col {
   flex: 1;
   min-width: 0;
 }
 
-.comment-header {
+.comment-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 8px;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
 
-  .comment-author {
-    font-weight: 600;
-    color: #1e293b;
-    font-size: 14px;
-  }
+.comment-author {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soj-ink-primary);
+}
 
-  .comment-time {
-    font-size: 12px;
-    color: #64748b;
-    background: rgba(100, 116, 139, 0.1);
-    padding: 2px 8px;
-    border-radius: 10px;
+.author-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  height: 18px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+  color: var(--soj-accent);
+  background: var(--soj-accent-soft);
+}
+
+.reply-target {
+  font-size: 12.5px;
+  color: var(--soj-ink-muted);
+
+  .reply-mention {
+    color: var(--soj-accent);
+    font-weight: 500;
   }
 }
 
-.comment-body {
-  margin-bottom: 12px;
+.comment-time {
+  font-size: 12px;
+  color: var(--soj-ink-muted);
+}
+
+.comment-markdown {
+  margin-bottom: 6px;
+  color: var(--soj-ink-primary);
+
+  :deep(.md-editor) {
+    background: transparent;
+    color: var(--soj-ink-primary);
+  }
+
+  :deep(.md-editor-preview-wrapper) {
+    padding: 0;
+  }
 
   :deep(.md-editor-preview) {
-    background: transparent;
-    padding: 0;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--soj-ink-primary);
 
     p {
-      margin: 0 0 8px 0;
-      line-height: 1.6;
-      color: #374151;
-    }
+      margin: 0 0 6px;
+      color: var(--soj-ink-primary);
 
-    code {
-      background: rgba(59, 130, 246, 0.1);
-      color: #3b82f6;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 0.9em;
+      &:last-child {
+        margin-bottom: 0;
+      }
     }
 
     pre {
-      background: rgba(15, 23, 42, 0.95);
-      border-radius: 8px;
-      padding: 12px;
       margin: 8px 0;
+      max-width: 100%;
+      overflow-x: auto;
+    }
 
-      code {
-        color: #e2e8f0;
-        background: transparent;
-        padding: 0;
-      }
+    code {
+      font-size: 13px;
     }
   }
 }
 
 .comment-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+}
+
+.action-btn {
+  color: var(--soj-ink-secondary);
+  padding: 0 6px;
+  font-size: 12.5px;
+
+  &:hover {
+    color: var(--soj-ink-primary);
+    background: var(--soj-bg-hover);
+  }
+
+  &.active {
+    color: var(--soj-accent);
+    background: var(--soj-accent-soft);
+  }
+
+  &.danger-btn:hover {
+    color: var(--soj-wa);
+    background: var(--soj-wa-bg);
+  }
+
+  .collapse-chevron {
+    transition: transform 0.18s ease;
+
+    &.rotated {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.inline-reply-box {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: var(--soj-radius-sm);
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border-strong);
+}
+
+.reply-box-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.reply-box-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--soj-ink-secondary);
+}
+
+.preview-toggle {
+  font-size: 12px;
+  color: var(--soj-accent);
+  padding: 0 4px;
+}
+
+.reply-preview-pane {
+  min-height: 60px;
+  padding: 8px 10px;
+  border-radius: var(--soj-radius-sm);
+  background: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+}
+
+.reply-box-actions {
+  display: flex;
+  justify-content: flex-end;
   gap: 8px;
+  margin-top: 8px;
+}
 
-  .action-btn {
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 500;
-    transition: all 0.3s ease;
+.sub-comments-panel {
+  margin-top: 12px;
+  margin-left: 48px;
+  padding: 10px 14px;
+  border-radius: var(--soj-radius-md);
+  background: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+}
 
-    &:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    }
+.sub-comment-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--soj-border);
 
-    &.active {
-      background: rgba(59, 130, 246, 0.1);
-      color: #3b82f6;
-      border-color: rgba(59, 130, 246, 0.3);
-    }
+  &:first-child {
+    padding-top: 2px;
+  }
 
-    &.like-btn {
-      &.liked {
-        color: #ef4444;
-
-        .heart-filled {
-          color: #ef4444;
-        }
-      }
-
-      &:hover {
-        color: #ef4444;
-      }
-    }
-
-    &.collapse-btn {
-      color: #6b7280;
-
-      .arco-icon {
-        transition: transform 0.3s ease;
-      }
-
-      .rotate-180 {
-        transform: rotate(180deg);
-      }
-
-      &.collapsed {
-        color: #3b82f6;
-        background: rgba(59, 130, 246, 0.1);
-        border-color: rgba(59, 130, 246, 0.3);
-      }
-
-      &:hover {
-        color: #3b82f6;
-        background: rgba(59, 130, 246, 0.05);
-      }
-    }
+  &:last-of-type {
+    border-bottom: none;
+    padding-bottom: 2px;
   }
 }
 
-.reply-form {
-  margin-top: 16px;
-  padding: 16px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 12px;
-  border: 1px solid rgba(0, 0, 0, 0.05);
-
-  .reply-input-container {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 12px;
-
-    .reply-avatar {
-      flex-shrink: 0;
-      margin-top: 4px;
-    }
-
-    .reply-editor {
-      flex: 1;
-
-      :deep(.md-editor) {
-        border-radius: 8px;
-        border: 1px solid rgba(0, 0, 0, 0.1);
-
-        .md-editor-header {
-          background: #ffffff;
-          border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-        }
-
-        .md-editor-input-wrapper {
-          background: #ffffff;
-        }
-      }
-    }
-  }
-
-  .reply-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-
-    .arco-btn {
-      border-radius: 16px;
-      font-size: 12px;
-      font-weight: 500;
-
-      &:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-      }
-    }
-  }
+.replies-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--soj-border);
 }
 
-.nested-comments {
-  margin-top: 16px;
-  position: relative;
-
-  &::before {
-    content: '';
-    position: absolute;
-    left: -12px;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: linear-gradient(to bottom, #e2e8f0, transparent);
-    border-radius: 1px;
-  }
+.expand-more-btn {
+  color: var(--soj-accent);
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
-// Responsive design
 @media (max-width: 768px) {
-  .comment-container {
-    &.nested-comment {
-      margin-left: calc(v-bind(indentLevel) * 16px);
-    }
+  .sub-comments-panel {
+    margin-left: 16px;
+    padding: 10px 12px;
   }
-
-  .comment-main {
-    padding: 12px;
-    gap: 8px;
-  }
-
-  .comment-avatar {
-    .arco-avatar {
-      width: 32px;
-      height: 32px;
-    }
-  }
-
-  .comment-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-
-  .reply-form {
-    padding: 12px;
-
-    .reply-input-container {
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .reply-actions {
-      flex-direction: column;
-
-      .arco-btn {
-        width: 100%;
-      }
-    }
-  }
-}
-
-// Animation for new comments
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.comment-container {
-  animation: fadeInUp 0.3s ease-out;
 }
 </style>

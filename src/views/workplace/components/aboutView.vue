@@ -1,175 +1,167 @@
 <template>
-  <div class="about-view">
-    <a-card class="user-card" :bordered="false">
-      <template #title>
-        <div class="card-title">
-          <icon-user class="card-icon" />
-          <span>用户基本信息</span>
-        </div>
-      </template>
-
-      <div class="user-avatar-section">
-        <a-avatar :size="100" shape="circle" class="user-avatar">
-          <img alt="头像" :src="userAvatarImg" />
-        </a-avatar>
-        <div class="user-name">{{ store.state.user?.loginUser?.userName }}</div>
-        <div class="user-role">
-          <a-tag :color="getRoleDisplayInfo(store.state.user?.loginUser?.userRole || '').color" class="role-tag">
-            {{ getRoleDisplayInfo(store.state.user?.loginUser?.userRole || '').text }}
-          </a-tag>
-        </div>
+  <section class="about-card">
+    <div class="panel-header">
+      <div class="panel-title">
+        <icon-user class="heading-icon" />
+        <span>个人资料</span>
       </div>
+      <a-button size="small" @click="openEditDrawer">
+        <template #icon><icon-edit /></template>
+        编辑资料
+      </a-button>
+    </div>
 
-      <a-descriptions
-        :data="data"
-        size="large"
-        column="1"
-        :bordered="false"
-        class="user-descriptions"
-      />
+    <div class="user-profile-head">
+      <a-avatar :size="76" shape="circle" class="user-avatar">
+        <img v-if="userAvatarImg" alt="头像" :src="userAvatarImg" />
+        <span v-else>{{ (userStore.loginUser.userName || "用").slice(0, 1) }}</span>
+      </a-avatar>
+      <div class="user-name">{{ userStore.loginUser.userName || "未登录" }}</div>
+      <a-tag :color="roleInfo.color" size="small">
+        {{ roleInfo.text }}
+      </a-tag>
+    </div>
 
-      <template #extra>
-        <a-button type="primary" size="small" @click="openEditDrawer" class="edit-btn">
-          <template #icon>
-            <icon-edit />
-          </template>
-          修改信息
-        </a-button>
-      </template>
-    </a-card>
+    <div class="meta-list">
+      <div class="meta-row" v-for="item in profileItems" :key="item.label">
+        <span class="meta-label">{{ item.label }}</span>
+        <span class="meta-value" :class="{ 'tabular-nums': item.numeric }">{{ item.value }}</span>
+      </div>
+    </div>
 
-    <!-- 编辑抽屉 -->
+    <!-- Edit Drawer -->
     <a-drawer
-      width="40%"
+      :width="420"
       :visible="visible"
       placement="right"
+      unmount-on-close
       @ok="handleOk"
       @cancel="closeEditDrawer"
-      unmountOnClose
-      class="edit-drawer"
     >
       <template #title>
         <div class="drawer-title">
-          <icon-edit class="drawer-icon" />
-          <span>编辑用户信息</span>
+          <icon-edit class="heading-icon" />
+          <span>编辑个人资料</span>
         </div>
       </template>
 
-      <div class="avatar-upload-section">
+      <div class="avatar-upload-box">
         <a-upload
           action="/"
-          :fileList="file ? [file] : []"
+          :file-list="file ? [file] : []"
           :show-file-list="false"
-          @change="onChange"
           :custom-request="uploadAvatar"
           accept="image/*"
-          class="avatar-upload"
+          @change="onChange"
         >
-          <div class="upload-trigger">
-            <a-avatar :size="80" shape="circle" class="upload-avatar">
-              <img alt="头像" :src="userAvatarImg" />
-            </a-avatar>
-            <div class="upload-text">
-              <icon-camera class="upload-icon" />
-              <span>点击更换头像</span>
+          <template #upload-button>
+            <div class="upload-trigger">
+              <a-avatar :size="72" shape="circle" class="upload-avatar">
+                <img v-if="updateForm.userAvatar" alt="头像" :src="updateForm.userAvatar" />
+                <span v-else>{{ (updateForm.userName || "用").slice(0, 1) }}</span>
+              </a-avatar>
+              <div class="upload-hint">
+                <icon-camera />
+                <span>点击更换头像</span>
+              </div>
             </div>
-          </div>
+          </template>
         </a-upload>
       </div>
 
-      <a-form :model="updateForm" layout="vertical" class="edit-form">
-        <a-form-item field="userName" label="用户名称" class="form-item">
-          <a-input
-            v-model="updateForm.userName"
-            placeholder="请输入用户名称"
-            class="form-input"
-          />
+      <a-form :model="updateForm" layout="vertical">
+        <a-form-item field="userName" label="用户名称">
+          <a-input v-model="updateForm.userName" placeholder="请输入用户名称" />
         </a-form-item>
-        <a-form-item field="userProfile" label="个人简介" class="form-item">
+        <a-form-item field="userProfile" label="个人简介">
           <a-textarea
             v-model="updateForm.userProfile"
-            placeholder="请输入个人简介"
+            placeholder="介绍一下你的算法方向或开发经验..."
             :rows="4"
-            class="form-textarea"
           />
         </a-form-item>
       </a-form>
 
       <template #footer>
-        <div class="drawer-footer">
-          <a-button @click="closeEditDrawer" class="cancel-btn">取消</a-button>
-          <a-button type="primary" @click="handleOk" class="save-btn">保存</a-button>
-        </div>
+        <a-space>
+          <a-button @click="closeEditDrawer">取消</a-button>
+          <a-button type="primary" :loading="saving" @click="handleOk">保存</a-button>
+        </a-space>
       </template>
     </a-drawer>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { useStore } from "vuex";
-import {
-  LoginUserVO, Service,
-  UserUpdateMyRequest,
-} from "../../../../generated";
 import { computed, ref } from "vue";
-import {
-  DescData,
-  FileItem,
-  Message,
-  RequestOption,
-} from "@arco-design/web-vue";
-import moment from "moment/moment";
+import { FileItem, Message, RequestOption } from "@arco-design/web-vue";
+import { IconCamera, IconEdit, IconUser } from "@arco-design/web-vue/es/icon";
+import dayjs from "@/utils/dayjs";
+import { useUserStore } from "@/stores";
+import { Service, UserUpdateMyRequest } from "../../../../generated";
 
-// 角色映射函数
-const getRoleDisplayInfo = (role: string) => {
-  const roleMap = {
-    'super_admin': { text: '超级管理员', color: 'red' },
-    'admin': { text: '管理员', color: 'orange' },
-    'user': { text: '普通用户', color: 'blue' },
-    'ban': { text: '被封禁', color: 'gray' }
-  };
-  return roleMap[role as keyof typeof roleMap] || { text: '未知角色', color: 'gray' };
+const userStore = useUserStore();
+const visible = ref(false);
+const saving = ref(false);
+const file = ref<FileItem>();
+
+const updateForm = ref<UserUpdateMyRequest>({
+  userName: "",
+  userAvatar: "",
+  userProfile: "",
+});
+
+const roleMap: Record<string, { text: string; color: string }> = {
+  super_admin: { text: "超级管理员", color: "red" },
+  admin: { text: "管理员", color: "orangered" },
+  user: { text: "社区成员", color: "arcoblue" },
+  ban: { text: "已封禁", color: "gray" },
 };
 
-const store = useStore();
-const loginUser: LoginUserVO = computed(
-  () => store.state.user?.loginUser
-) as LoginUserVO;
+const roleInfo = computed(
+  () => roleMap[userStore.loginUser.userRole || ""] || { text: "访客", color: "gray" }
+);
 
-const data = ref([
+const userAvatarImg = computed(() => userStore.loginUser.userAvatar);
+
+const profileItems = computed(() => [
   {
     label: "用户名称",
-    value: store.state.user?.loginUser.userName,
+    value: userStore.loginUser.userName || "-",
+    numeric: false,
   },
   {
-    label: "用户角色",
-    value: getRoleDisplayInfo(store.state.user?.loginUser?.userRole || '').text,
+    label: "角色身份",
+    value: roleInfo.value.text,
+    numeric: false,
   },
   {
-    label: "用户简介",
-    value:
-        store.state.user?.loginUser.userProfile &&
-        store.state.user?.loginUser.userProfile !== ""
-            ? store.state.user?.loginUser.userProfile
-            : "暂无简介",
+    label: "个人简介",
+    value: userStore.loginUser.userProfile?.trim() || "暂无简介",
+    numeric: false,
   },
   {
-    label: "创建时间",
-    value: moment(store.state.user?.loginUser.createTime).utcOffset(8).format("YYYY-MM-DD HH:mm:ss"),
+    label: "注册时间",
+    value: userStore.loginUser.createTime
+      ? dayjs(userStore.loginUser.createTime).format("YYYY-MM-DD HH:mm")
+      : "-",
+    numeric: true,
   },
   {
-    label: "上次修改时间",
-    value: moment(store.state.user?.loginUser.updateTime).utcOffset(8).format("YYYY-MM-DD HH:mm:ss"),
+    label: "最近更新",
+    value: userStore.loginUser.updateTime
+      ? dayjs(userStore.loginUser.updateTime).format("YYYY-MM-DD HH:mm")
+      : "-",
+    numeric: true,
   },
 ]);
 
-const visible = ref(false);
-const updateForm = ref<UserUpdateMyRequest>({
-  ...store.state.user?.loginUser,
-});
-let userAvatarImg = updateForm.value.userAvatar;
-
 const openEditDrawer = () => {
+  updateForm.value = {
+    userName: userStore.loginUser.userName || "",
+    userAvatar: userStore.loginUser.userAvatar || "",
+    userProfile: userStore.loginUser.userProfile || "",
+  };
   visible.value = true;
 };
 
@@ -178,138 +170,130 @@ const closeEditDrawer = () => {
 };
 
 const handleOk = async () => {
-  const res = await Service.updateMyUserUsingPost(updateForm.value);
-  if (res.code === 200) {
-    Message.success("更新成功！");
-    visible.value = false;
-    location.reload();
-  } else {
-    Message.error(res.msg);
+  saving.value = true;
+  try {
+    const res = await Service.updateMyUserUsingPost(updateForm.value);
+    if (res.code === 200) {
+      Message.success("个人资料更新成功");
+      visible.value = false;
+      await userStore.getLoginUser();
+    } else {
+      Message.error(res.message || "更新失败");
+    }
+  } catch {
+    Message.error("更新失败");
+  } finally {
+    saving.value = false;
   }
 };
-
-const file = ref<FileItem>();
 
 const onChange = (fileList: FileItem[]) => {
   file.value = fileList[0];
 };
 
-const uploadAvatar = async (option: RequestOption) => {
+const uploadAvatar = (option: RequestOption) => {
+  let cancelled = false;
+  void (async () => {
   const { fileItem } = option;
-  if (fileItem?.file) {
-    const formData = new FormData();
-    formData.append("file", fileItem.file);
-    try {
-      const res = await Service.uploadUsingPost(formData as unknown as Blob);
-      if (res.code === 200) {
-        updateForm.value.userAvatar = res.data;
-        userAvatarImg = res.data;
-        Message.success("头像上传成功！");
-      } else {
-        Message.error("头像上传失败！");
-      }
-    } catch (error) {
-      Message.error("头像上传失败！");
+  if (!fileItem?.file) return;
+  const formData = new FormData();
+  formData.append("file", fileItem.file);
+  try {
+    const res = await Service.uploadUsingPost(formData as unknown as Blob);
+    if (res.code === 200 && res.data) {
+      if (cancelled) return;
+      updateForm.value.userAvatar = res.data;
+      Message.success("头像上传成功");
+    } else {
+      Message.error("头像上传失败");
     }
+  } catch {
+    Message.error("头像上传失败");
   }
+  })();
+  return { abort: () => { cancelled = true; } };
 };
 </script>
 
-<style scoped>
-.about-view {
+<style lang="less" scoped>
+.about-card {
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
+  padding: 18px 20px;
   height: 100%;
 }
 
-.user-card {
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: none;
-  height: 100%;
+.panel-header {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--soj-border);
 }
 
-.card-title {
+.panel-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
-  color: #1d2129;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--soj-ink-primary);
 }
 
-.card-icon {
-  color: #165dff;
-  font-size: 18px;
+.heading-icon {
+  color: var(--soj-accent);
+  font-size: 16px;
 }
 
-.user-avatar-section {
+.user-profile-head {
   text-align: center;
-  padding: 24px 0;
-  border-bottom: 1px solid #f2f3f5;
-  margin-bottom: 24px;
-}
-
-.user-avatar {
-  border: 4px solid #f0f9ff;
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.2);
+  padding: 8px 0 18px;
   margin-bottom: 16px;
+  border-bottom: 1px solid var(--soj-border);
+
+  .user-avatar {
+    margin-bottom: 12px;
+    border: 1px solid var(--soj-border);
+    background: var(--soj-accent-soft);
+    color: var(--soj-accent);
+    font-size: 24px;
+    font-weight: 600;
+  }
+
+  .user-name {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--soj-ink-primary);
+    margin-bottom: 6px;
+  }
 }
 
-.user-name {
-  font-size: 20px;
-  font-weight: 600;
-  color: #1d2129;
-  margin-bottom: 8px;
-}
-
-.user-role {
+.meta-list {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.role-tag {
-  font-weight: 500;
-  border-radius: 6px;
-  padding: 4px 12px;
-}
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13px;
 
-.user-descriptions {
-  flex: 1;
-}
+  .meta-label {
+    color: var(--soj-ink-muted);
+    flex-shrink: 0;
+  }
 
-.user-descriptions :deep(.arco-descriptions-item-label) {
-  color: #4e5969;
-  font-weight: 500;
-  background: #f7f8fa;
-  border-radius: 6px;
-  padding: 8px 12px;
-}
-
-.user-descriptions :deep(.arco-descriptions-item-value) {
-  color: #1d2129;
-  font-weight: 500;
-  padding: 8px 12px;
-}
-
-.edit-btn {
-  background: linear-gradient(135deg, #165dff 0%, #0e42d2 100%);
-  border: none;
-  border-radius: 6px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(22, 93, 255, 0.3);
-}
-
-.edit-btn:hover {
-  background: linear-gradient(135deg, #0e42d2 0%, #0a2f9e 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.4);
-}
-
-/* 抽屉样式 */
-.edit-drawer {
-  border-radius: 16px 0 0 16px;
+  .meta-value {
+    color: var(--soj-ink-primary);
+    text-align: right;
+    word-break: break-word;
+    line-height: 1.5;
+  }
 }
 
 .drawer-title {
@@ -317,125 +301,37 @@ const uploadAvatar = async (option: RequestOption) => {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--soj-ink-primary);
 }
 
-.drawer-icon {
-  color: #165dff;
-  font-size: 18px;
-}
-
-.avatar-upload-section {
+.avatar-upload-box {
   text-align: center;
-  margin-bottom: 32px;
-  padding: 24px;
-  background: #f8fafc;
-  border-radius: 12px;
-  border: 2px dashed #e2e8f0;
+  padding: 20px;
+  margin-bottom: 20px;
+  border-radius: var(--soj-radius-md);
+  background: var(--soj-bg-subtle);
+  border: 1px dashed var(--soj-border-strong);
 }
 
 .upload-trigger {
   cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.upload-trigger:hover {
-  transform: scale(1.05);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 .upload-avatar {
-  border: 4px solid #f0f9ff;
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.2);
-  margin-bottom: 12px;
+  border: 1px solid var(--soj-border);
+  background: var(--soj-accent-soft);
+  color: var(--soj-accent);
 }
 
-.upload-text {
-  display: flex;
-  flex-direction: column;
+.upload-hint {
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: #86909c;
-  font-size: 14px;
-}
-
-.upload-icon {
-  font-size: 16px;
-  color: #165dff;
-}
-
-.edit-form {
-  margin-bottom: 24px;
-}
-
-.form-item {
-  margin-bottom: 20px;
-}
-
-.form-item :deep(.arco-form-item-label) {
-  color: #1d2129;
-  font-weight: 500;
-  margin-bottom: 8px;
-}
-
-.form-input,
-.form-textarea {
-  border-radius: 8px;
-  border: 1px solid #e5e6eb;
-  transition: all 0.3s ease;
-}
-
-.form-input:focus,
-.form-textarea:focus {
-  border-color: #165dff;
-  box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.1);
-}
-
-.drawer-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-  padding-top: 16px;
-  border-top: 1px solid #f2f3f5;
-}
-
-.cancel-btn {
-  border-radius: 6px;
-  font-weight: 500;
-}
-
-.save-btn {
-  background: linear-gradient(135deg, #165dff 0%, #0e42d2 100%);
-  border: none;
-  border-radius: 6px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(22, 93, 255, 0.3);
-}
-
-.save-btn:hover {
-  background: linear-gradient(135deg, #0e42d2 0%, #0a2f9e 100%);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.4);
-}
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .user-avatar {
-    width: 80px !important;
-    height: 80px !important;
-  }
-
-  .user-name {
-    font-size: 18px;
-  }
-
-  .avatar-upload-section {
-    padding: 16px;
-  }
-
-  .upload-avatar {
-    width: 60px !important;
-    height: 60px !important;
-  }
+  gap: 6px;
+  font-size: 13px;
+  color: var(--soj-accent);
 }
 </style>

@@ -1,0 +1,172 @@
+/* SOJ Global Styles & Clean Arco Overrides */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--soj-font-sans);
+  background-color: var(--soj-bg-page);
+  color: var(--soj-ink-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code,
+pre,
+kbd,
+samp,
+.font-mono {
+  font-family: var(--soj-font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Semantic Verdict Badges */
+.soj-verdict-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--soj-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.soj-verdict-ac {
+  color: var(--soj-ac);
+  background-color: var(--soj-ac-bg);
+}
+
+.soj-verdict-wa {
+  color: var(--soj-wa);
+  background-color: var(--soj-wa-bg);
+}
+
+.soj-verdict-tle {
+  color: var(--soj-tle);
+  background-color: var(--soj-tle-bg);
+}
+
+.soj-verdict-mle {
+  color: var(--soj-mle);
+  background-color: var(--soj-mle-bg);
+}
+
+.soj-verdict-ce {
+  color: var(--soj-ce);
+  background-color: var(--soj-ce-bg);
+}
+
+.soj-verdict-re {
+  color: var(--soj-re);
+  background-color: var(--soj-re-bg);
+}
+
+.soj-verdict-pending {
+  color: var(--soj-pending);
+  background-color: var(--soj-pending-bg);
+}
+
+/* Shared Page Layout Utilities */
+.soj-page {
+  width: 100%;
+  min-height: calc(100vh - var(--soj-header-height));
+  background-color: var(--soj-bg-page);
+  color: var(--soj-ink-primary);
+}
+
+.soj-container {
+  max-width: var(--soj-content-max-width);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.soj-surface {
+  background-color: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
+}
+
+/* Subtle Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--soj-border-strong);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--soj-ink-muted);
+}
+
+/* Clean Arco Design Component Refinements */
+.arco-card {
+  background-color: var(--soj-bg-surface);
+  border-color: var(--soj-border);
+  border-radius: var(--soj-radius-md);
+}
+
+.arco-table-th {
+  background-color: var(--soj-bg-subtle);
+  color: var(--soj-ink-secondary);
+  font-weight: 600;
+}
+
+.arco-table-td,
+.arco-table-th {
+  border-color: var(--soj-border);
+}
+
+.arco-table-tr:hover .arco-table-td {
+  background-color: var(--soj-bg-hover);
+}
+
+.arco-modal {
+  border-radius: var(--soj-radius-lg);
+  background-color: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+}
+
+.arco-drawer {
+  background-color: var(--soj-bg-surface);
+}
+
+.arco-dropdown {
+  background-color: var(--soj-bg-surface);
+  border-color: var(--soj-border);
+  box-shadow: var(--soj-shadow-md);
+}
+
+.arco-btn {
+  border-radius: var(--soj-radius-sm);
+}
+
+.arco-input-wrapper,
+.arco-select-view-single,
+.arco-select-view-multiple,
+.arco-textarea-wrapper {
+  border-radius: var(--soj-radius-sm);
+}
+
+@media (max-width: 768px) {
+  .soj-container {
+    padding: 16px;
+  }
+}

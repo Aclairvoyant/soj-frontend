@@ -4,12 +4,14 @@
 /* eslint-disable */
 export type QuestionSubmitQueryRequest = {
     current?: number;
+    id?: number | string;
+    questionTitle?: string;
     language?: string;
     pageSize?: number;
-    questionId?: number;
+    questionId?: number | string;
     sortField?: string;
     sortOrder?: string;
     status?: number;
-    userId?: number;
+    userId?: number | string;
 };
 

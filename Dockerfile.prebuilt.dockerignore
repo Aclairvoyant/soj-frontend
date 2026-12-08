@@ -1,0 +1,5 @@
+# 仅允许复制预构建静态产物 dist/ 与 nginx.conf
+*
+!dist/
+!dist/**
+!nginx.conf

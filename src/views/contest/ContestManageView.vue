@@ -167,12 +167,12 @@
           @selection-change="handleSelectionChange"
           class="contest-table"
           :scroll="{ x: 'max-content' }"
-          row-selection
+          :row-selection="{type:'checkbox'}"
         >
           <template #columns>
-            <a-table-column title="ID" data-index="id" width="100" fixed="left" />
+            <a-table-column title="ID" data-index="id" :width="100" fixed="left" />
 
-            <a-table-column title="比赛信息" width="300" fixed="left">
+            <a-table-column title="比赛信息" :width="300" fixed="left">
               <template #cell="{ record }">
                 <div class="contest-info-cell">
                   <div class="contest-title">{{ record.title }}</div>
@@ -191,7 +191,7 @@
               </template>
             </a-table-column>
 
-            <a-table-column title="时间安排" width="220">
+            <a-table-column title="时间安排" :width="220">
               <template #cell="{ record }">
                 <div class="time-info">
                   <div class="time-item">
@@ -206,7 +206,7 @@
               </template>
             </a-table-column>
 
-            <a-table-column title="参赛情况" width="120" align="center">
+            <a-table-column title="参赛情况" :width="120" align="center">
               <template #cell="{ record }">
                 <div class="participant-info">
                   <div class="participant-count">{{ record.participantCount || 0 }}</div>
@@ -217,13 +217,13 @@
               </template>
             </a-table-column>
 
-            <a-table-column title="题目数" width="80" align="center">
+            <a-table-column title="题目数" :width="80" align="center">
               <template #cell="{ record }">
                 {{ record.questions?.length || 0 }}
               </template>
             </a-table-column>
 
-            <a-table-column title="创建者" width="120">
+            <a-table-column title="创建者" :width="120">
               <template #cell="{ record }">
                 <div class="creator-info">
                   <div>{{ record.creator?.userName || '未知' }}</div>
@@ -231,13 +231,13 @@
               </template>
             </a-table-column>
 
-            <a-table-column title="创建时间" width="160">
+            <a-table-column title="创建时间" :width="160">
               <template #cell="{ record }">
                 {{ formatDateTime(record.createTime) }}
               </template>
             </a-table-column>
 
-            <a-table-column title="操作" width="200" fixed="right">
+            <a-table-column title="操作" :width="200" fixed="right">
               <template #cell="{ record }">
                 <div class="action-buttons">
                   <a-button @click="viewContest(record.id)" size="mini" type="text">
@@ -315,7 +315,7 @@
         <icon-exclamation-circle-fill style="color: #f53f3f; font-size: 24px;" />
         <div>
           <div style="font-weight: 600; margin-bottom: 8px;">确定要删除这个比赛吗？</div>
-          <div style="color: #86909c;">删除后将无法恢复，包括所有提交记录和排名数据。</div>
+          <div style="color: #86909c;">比赛、题目、报名、提交和排名将删除，已结算的积分历史保留。</div>
         </div>
       </div>
     </a-modal>
@@ -328,7 +328,8 @@ import { useRouter } from 'vue-router'
 import { Message, Modal } from '@arco-design/web-vue'
 import { Service } from '../../../generated'
 import type { ContestVO, ContestQueryRequest } from '../../../generated'
-import moment from 'moment'
+import dayjs from '@/utils/dayjs'
+import { getContestManagementStats } from '@/services/contest'
 
 const router = useRouter()
 
@@ -350,7 +351,7 @@ const pageSize = ref(20)
 const total = ref(0)
 
 // 选择
-const selectedRowKeys = ref<number[]>([])
+const selectedRowKeys = ref<(string|number)[]>([])
 
 // 弹窗状态
 const deleteModalVisible = ref(false)
@@ -376,10 +377,8 @@ const batchForm = reactive({
 // 加载统计数据
 const loadStats = async () => {
   try {
-    stats.totalContests = contests.value.length
-    stats.runningContests = contests.value.filter(c => c.status === 1).length
-    stats.upcomingContests = contests.value.filter(c => c.status === 0).length
-    stats.totalParticipants = contests.value.reduce((sum, c) => sum + (c.participantCount || 0), 0)
+    const response = await getContestManagementStats()
+    if (response.code === 200 && response.data) Object.assign(stats, response.data)
   } catch (error) {
     console.error('加载统计数据失败:', error)
   }
@@ -447,7 +446,7 @@ const handlePageSizeChange = (size: number) => {
 }
 
 // 选择变化
-const handleSelectionChange = (keys: number[]) => {
+const handleSelectionChange = (keys: (string|number)[]) => {
   selectedRowKeys.value = keys
 }
 
@@ -468,11 +467,7 @@ const viewSubmissions = (contestId: string) => {
   router.push(`/contest/${contestId}/submissions`)
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const exportData = (_contestId: number) => {
-  // TODO: 实现数据导出功能
-  Message.info('功能开发中')
-}
+const exportData = (contestId: number) => router.push(`/contest/${contestId}/ranking?export=1`)
 
 // 更新比赛状态
 const updateContestStatus = async (contestId: number, status: number) => {
@@ -563,9 +558,12 @@ const confirmBatchOperation = async () => {
 
         if (!confirmed) return
 
-        // TODO: 实现批量删除接口
-        Message.info('批量删除功能开发中')
-        return
+        for (const id of selectedRowKeys.value) {
+          const result = await Service.deleteContestUsingPost({ id: id as any })
+          if (result.code !== 200) throw new Error(result.message || '删除失败')
+        }
+        response = { code: 200 }
+        break
       }
     }
 
@@ -619,7 +617,7 @@ const getStatusActionText = (status: number) => {
 }
 
 const formatDateTime = (dateTime?: string) => {
-  return dateTime ? moment(dateTime).format('YYYY-MM-DD HH:mm') : '-'
+  return dateTime ? dayjs(dateTime).format('YYYY-MM-DD HH:mm') : '-'
 }
 
 // 页面加载
@@ -631,12 +629,12 @@ onMounted(() => {
 <style scoped lang="less">
 .contest-manage-view {
   padding: 24px;
-  background: #f5f5f5;
+  background-color: var(--soj-bg-page);
   min-height: 100vh;
 }
 
 .page-header {
-  background: white;
+  background-color: var(--soj-bg-surface);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   margin-bottom: 24px;
@@ -647,7 +645,7 @@ onMounted(() => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--soj-accent);
     color: white;
 
     .title-section {

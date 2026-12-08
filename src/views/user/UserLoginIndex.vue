@@ -1,260 +1,143 @@
 <template>
   <div class="login-container">
-    <!-- 背景装饰 -->
-    <div class="background-decoration">
-      <div class="decoration-circle circle-1"></div>
-      <div class="decoration-circle circle-2"></div>
-      <div class="decoration-circle circle-3"></div>
-      <div class="decoration-line line-1"></div>
-      <div class="decoration-line line-2"></div>
-    </div>
-    
-    <!-- Logo区域 -->
-    <div class="logo-section">
-      <div class="logo">
-        <img
-            alt="logo"
-            src="@/assets/oj-logow.png"
-            width="40px"
-            height="40px"
-        />
-        <div class="logo-text">SOJ 在线判题系统</div>
-      </div>
-    </div>
-    
-    <!-- 主要内容区域 -->
-    <div class="main-content">
-      <div class="banner-section">
+    <header class="login-topbar">
+      <router-link to="/" class="brand-link">
+        <img alt="SOJ Logo" src="@/assets/oj-logow.png" width="28" height="28" class="brand-logo" />
+        <span class="brand-name">SOJ</span>
+        <span class="brand-divider">/</span>
+        <span class="brand-sub">在线编程评测系统</span>
+      </router-link>
+      <a-button type="text" size="small" class="theme-toggle-btn" @click="themeStore.toggleTheme()">
+        <template #icon>
+          <icon-sun v-if="themeStore.isDark" />
+          <icon-moon v-else />
+        </template>
+        {{ themeStore.isDark ? "浅色" : "暗色" }}
+      </a-button>
+    </header>
+
+    <main class="main-content">
+      <section class="banner-section">
         <LoginBanner />
-      </div>
-      <div class="form-section">
+      </section>
+      <section class="form-section">
         <div class="form-container">
           <LoginForm />
         </div>
-      </div>
-    </div>
-    
-    <!-- 页脚 -->
-    <div class="footer-section">
+      </section>
+    </main>
+
+    <footer class="footer-section">
       <Footer />
-    </div>
+    </footer>
   </div>
 </template>
 
 <script lang="ts" setup>
 import Footer from "@/components/LoginFooter.vue";
-import LoginBanner from "./UserLoginBannerView.vue"
+import LoginBanner from "./UserLoginBannerView.vue";
 import LoginForm from "./UserLoginFormView.vue";
+import { useThemeStore } from "@/stores/theme";
+import { IconSun, IconMoon } from "@arco-design/web-vue/es/icon";
+
+const themeStore = useThemeStore();
 </script>
 
 <style lang="less" scoped>
 .login-container {
-  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  overflow: hidden;
+  background: var(--soj-bg-page);
+  color: var(--soj-ink-primary);
 }
 
-// 背景装饰
-.background-decoration {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-  z-index: 0;
+.login-topbar {
+  height: 56px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--soj-bg-surface);
+  border-bottom: 1px solid var(--soj-border);
 }
 
-.decoration-circle {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-}
-
-.circle-1 {
-  width: 200px;
-  height: 200px;
-  top: -100px;
-  right: -100px;
-  animation: float 6s ease-in-out infinite;
-}
-
-.circle-2 {
-  width: 150px;
-  height: 150px;
-  bottom: -75px;
-  left: -75px;
-  animation: float 8s ease-in-out infinite reverse;
-}
-
-.circle-3 {
-  width: 100px;
-  height: 100px;
-  top: 50%;
-  right: 10%;
-  animation: float 7s ease-in-out infinite;
-}
-
-.decoration-line {
-  position: absolute;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
-  height: 1px;
-}
-
-.line-1 {
-  width: 300px;
-  top: 20%;
-  left: -150px;
-  transform: rotate(45deg);
-  animation: slide 10s linear infinite;
-}
-
-.line-2 {
-  width: 200px;
-  bottom: 30%;
-  right: -100px;
-  transform: rotate(-30deg);
-  animation: slide 12s linear infinite reverse;
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-20px); }
-}
-
-@keyframes slide {
-  0% { transform: translateX(-100%) rotate(45deg); }
-  100% { transform: translateX(100vw) rotate(45deg); }
-}
-
-// Logo区域
-.logo-section {
-  position: relative;
-  z-index: 10;
-  padding: 24px 32px;
-}
-
-.logo {
+.brand-link {
   display: inline-flex;
   align-items: center;
-  padding: 12px 20px;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(20px);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
-  
-  &:hover {
-    background: rgba(255, 255, 255, 0.15);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-  }
-
-  &-text {
-    margin-left: 12px;
-    color: #fff;
-    font-size: 22px;
-    font-weight: 700;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  }
+  gap: 8px;
+  text-decoration: none;
+  color: var(--soj-ink-primary);
 }
 
-// 主要内容区域
+.brand-logo {
+  border-radius: 6px;
+  background: #0f172a;
+  padding: 2px;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.brand-divider {
+  color: var(--soj-border-strong);
+}
+
+.brand-sub {
+  font-size: 13px;
+  color: var(--soj-ink-secondary);
+}
+
+.theme-toggle-btn {
+  color: var(--soj-ink-secondary);
+}
+
 .main-content {
-  position: relative;
-  z-index: 10;
-  display: flex;
   flex: 1;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 48px;
   align-items: center;
-  justify-content: center;
-  padding: 0 32px;
-  gap: 60px;
 }
 
 .banner-section {
-  flex: 1;
-  max-width: 500px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .form-section {
-  flex: 1;
-  max-width: 450px;
   display: flex;
   justify-content: center;
 }
 
 .form-container {
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
 }
 
-// 页脚
 .footer-section {
-  position: relative;
-  z-index: 10;
-  padding: 24px 32px;
+  padding: 16px 24px;
   text-align: center;
+  border-top: 1px solid var(--soj-border);
+  background: var(--soj-bg-surface);
 }
 
-// 响应式设计
-@media (max-width: 1200px) {
+@media (max-width: 900px) {
   .main-content {
-    flex-direction: column;
-    gap: 40px;
-    padding: 0 24px;
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 24px 16px;
   }
-  
-  .banner-section {
-    max-width: 450px;
-  }
-  
-  .form-section {
-    max-width: 400px;
-  }
-}
 
-@media (max-width: 768px) {
-  .login-container {
-    padding: 16px;
-  }
-  
-  .logo-section {
-    padding: 16px;
-  }
-  
-  .main-content {
-    padding: 0 16px;
-    gap: 32px;
-  }
-  
   .banner-section {
-    max-width: 100%;
-  }
-  
-  .form-section {
-    max-width: 100%;
-  }
-  
-  .form-container {
-    max-width: 100%;
-  }
-  
-  .footer-section {
-    padding: 16px;
-  }
-  
-  .decoration-circle {
-    display: none;
-  }
-  
-  .decoration-line {
     display: none;
   }
 }

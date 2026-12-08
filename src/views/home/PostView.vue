@@ -1,180 +1,181 @@
 <template>
   <div class="post-view">
-    <!-- 搜索区域 -->
-    <div class="search-section">
-      <div class="search-header">
-        <h3 class="section-title">社区讨论</h3>
-        <p class="section-subtitle">分享经验，交流学习心得</p>
+    <!-- Top Bar: Section Title + Search -->
+    <div class="feed-header">
+      <div class="feed-heading">
+        <h2 class="section-title">社区讨论</h2>
+        <span class="post-count tabular-nums" v-if="total > 0">{{ total }} 篇帖子</span>
       </div>
-      
-      <div class="search-form">
-        <a-form :model="searchParams" layout="inline" class="modern-search-form">
-          <a-form-item field="searchText" class="search-input-wrapper">
-            <a-input 
-              v-model="searchParams.searchText" 
-              placeholder="搜索帖子内容..." 
-              class="search-input"
-              size="large"
-            >
-              <template #prefix>
-                <icon-search />
-              </template>
-            </a-input>
-    </a-form-item>
-    <a-form-item>
-            <a-button 
-              type="primary" 
-              size="large" 
-              @click="doSubmit"
-              class="search-btn"
-              :loading="searching"
-            >
-              <template #icon>
-                <icon-search />
-              </template>
-              搜索
-            </a-button>
-    </a-form-item>
-  </a-form>
+
+      <div class="search-bar">
+        <a-input
+          v-model="searchParams.searchText"
+          placeholder="搜索帖子标题或正文..."
+          allow-clear
+          @press-enter="doSubmit"
+          @clear="doSubmit"
+          class="search-input"
+        >
+          <template #prefix>
+            <icon-search />
+          </template>
+        </a-input>
+        <a-button type="primary" @click="doSubmit" :loading="searching">
+          搜索
+        </a-button>
       </div>
     </div>
 
-    <!-- 帖子列表 -->
-    <div class="posts-list">
-  <a-list
-        class="modern-posts-list"
-      :bordered="false"
-      :data="posts"
-      :pagination-props="{
-        showTotal: true,
-        pageSize: searchParams.pageSize,
-        current: searchParams.current,
-        total,
-          showJumper: true,
-          showPageSize: true,
-          pageSizeOptions: [10, 20, 50],
-          pageSizePosition: 'right'
-        }"
-      @page-change="onPageChange"
-        :loading="loading"
-  >
-    <a-list-item
-          class="post-item"
-        v-for="post in posts"
-        :key="post.id"
-    >
-          <div class="post-content">
-            <!-- 用户信息 -->
-            <div class="post-header">
-              <div class="user-info">
-                <a-avatar shape="circle" size="large" class="user-avatar">
-            <img alt="avatar" :src="post.user?.userAvatar" />
-          </a-avatar>
-                <div class="user-details">
-                  <div class="username">{{ post.user?.userName || '匿名用户' }}</div>
-                  <div class="post-time">{{ formatTime(post.createTime || '') }}</div>
-                </div>
-              </div>
-              <div class="post-actions">
-                <a-button 
-                  type="text" 
-                  size="small" 
-                  @click="goToPostDetail(post)"
-                  class="action-btn"
-                >
-                  <template #icon>
-                    <icon-eye />
-                  </template>
-                  查看详情
-                </a-button>
-                <a-button 
-                  type="text" 
-                  size="small" 
-                  @click.stop="toggleContent(post)"
-                  class="action-btn"
-                >
-                  <template #icon>
-                    <icon-fullscreen />
-        </template>
-                  {{ post.isExpanded ? '收起' : '展开' }}
-                </a-button>
-              </div>
+    <!-- Feed List -->
+    <a-spin :loading="loading" class="feed-spin">
+      <div v-if="!loading && posts.length === 0" class="empty-feed">
+        <icon-message class="empty-icon" />
+        <p class="empty-title">暂无匹配的社区帖子</p>
+        <p class="empty-desc">尝试切换搜索关键词，或发布一篇新的技术分享</p>
+        <a-button type="primary" size="small" @click="router.push('/add/post')">
+          发布帖子
+        </a-button>
+      </div>
+
+      <div v-else class="feed-list">
+        <article
+          v-for="post in posts"
+          :key="post.id"
+          class="post-row"
+        >
+          <div class="post-row-header">
+            <div class="author-block">
+              <a-avatar :size="32" shape="circle" class="user-avatar">
+                <img v-if="post.user?.userAvatar" alt="avatar" :src="post.user.userAvatar" />
+                <span v-else>{{ (post.user?.userName || '匿').slice(0, 1) }}</span>
+              </a-avatar>
+              <span class="username">{{ post.user?.userName || "匿名用户" }}</span>
+              <span class="meta-dot">·</span>
+              <time class="post-time tabular-nums">{{ formatTime(post.createTime) }}</time>
             </div>
 
-            <!-- 帖子内容 -->
-            <div class="post-body">
-              <h4 class="post-title">{{ post.title }}</h4>
-              <div class="post-text" :class="{ expanded: post.isExpanded }">
-                {{ post.isExpanded ? (post.content || '') : (post.content || '').substring(0, 200) + ((post.content || '').length > 200 ? '...' : '') }}
-              </div>
+            <div class="post-tags" v-if="post.tagList && post.tagList.length > 0">
+              <span
+                v-for="tag in post.tagList.slice(0, 3)"
+                :key="tag"
+                class="tag-chip"
+              >
+                {{ tag }}
+              </span>
+            </div>
+          </div>
+
+          <div class="post-body" @click="goToPostDetail(post)">
+            <h3 class="post-title">{{ post.title || "无标题帖子" }}</h3>
+            <p class="post-excerpt" :class="{ expanded: post.isExpanded }">
+              {{ post.isExpanded ? stripMarkdown(post.content, false) : stripMarkdown(post.content, true) }}
+            </p>
+          </div>
+
+          <div class="post-footer">
+            <div class="post-metrics tabular-nums">
+              <button
+                type="button"
+                class="metric-btn"
+                :class="{ active: post.hasThumb, 'metric-btn--like': true }"
+                :disabled="post._thumbPending"
+                @click.stop="onLikeChange(post)"
+              >
+                <icon-heart-fill v-if="post.hasThumb" />
+                <icon-heart v-else />
+                <span>{{ post.thumbNum ?? 0 }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="metric-btn"
+                :class="{ active: post.hasFavour, 'metric-btn--star': true }"
+                :disabled="post._favourPending"
+                @click.stop="onStarChange(post)"
+              >
+                <icon-star-fill v-if="post.hasFavour" />
+                <icon-star v-else />
+                <span>{{ post.favourNum ?? 0 }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="metric-btn"
+                @click.stop="goToPostDetail(post)"
+              >
+                <icon-message />
+                <span>{{ post.commentNum ?? 0 }}</span>
+              </button>
             </div>
 
-            <!-- 帖子统计 -->
-            <div class="post-stats">
-              <div class="stat-item" @click="onLikeChange(post.id)">
-                <div class="stat-icon" :class="{ active: post.liked }">
-                  <icon-heart-fill v-if="post.liked" />
-                  <icon-heart v-else />
-                </div>
-                <span class="stat-number">{{ post.thumbNum }}</span>
-              </div>
-              <div class="stat-item" @click="onStarChange(post.id)">
-                <div class="stat-icon" :class="{ active: post.starred }">
-                  <icon-star-fill v-if="post.starred" />
-                  <icon-star v-else />
-                </div>
-                <span class="stat-number">{{ post.favourNum }}</span>
-              </div>
-              <div class="stat-item">
-                <div class="stat-icon">
-                  <icon-message />
-                </div>
-                <span class="stat-number">{{ (post as any).commentNum || 0 }}</span>
-              </div>
+            <div class="row-actions">
+              <a-button
+                v-if="hasLongExcerpt(post.content)"
+                type="text"
+                size="mini"
+                @click.stop="toggleContent(post)"
+              >
+                {{ post.isExpanded ? "收起" : "展开" }}
+              </a-button>
+              <a-button
+                type="text"
+                size="mini"
+                @click.stop="goToPostDetail(post)"
+              >
+                查看详情
+                <template #icon><icon-right /></template>
+              </a-button>
+            </div>
           </div>
-          </div>
-    </a-list-item>
-  </a-list>
+        </article>
+      </div>
+    </a-spin>
+
+    <!-- Pagination -->
+    <div v-if="total > 0" class="feed-pagination">
+      <a-pagination
+        :current="searchParams.current"
+        :page-size="searchParams.pageSize"
+        :total="total"
+        show-total
+        show-jumper
+        show-page-size
+        :page-size-options="[10, 20]"
+        @change="onPageChange"
+        @page-size-change="onPageSizeChange"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watchEffect } from "vue";
-import {
-  Post, Service,
-} from "../../../generated";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { 
-  IconSearch, 
-  IconEye, 
-  IconFullscreen, 
-  IconHeart, 
-  IconHeartFill, 
-  IconStar, 
-  IconStarFill, 
-  IconMessage 
-} from '@arco-design/web-vue/es/icon';
+import { Message } from "@arco-design/web-vue";
+import dayjs from "@/utils/dayjs";
+import { PostVO, Service } from "../../../generated";
+import {
+  IconHeart,
+  IconHeartFill,
+  IconMessage,
+  IconRight,
+  IconSearch,
+  IconStar,
+  IconStarFill,
+} from "@arco-design/web-vue/es/icon";
 
-// 定义帖子类型
-interface PostWithStatus extends Post {
-  liked: boolean;
-  starred: boolean;
+interface PostListItem extends PostVO {
   isExpanded?: boolean;
-  user?: {
-    userName?: string;
-    userAvatar?: string;
-  };
+  commentNum?: number;
+  _thumbPending?: boolean;
+  _favourPending?: boolean;
 }
 
-const posts = ref<PostWithStatus[]>([]);
+const router = useRouter();
+const posts = ref<PostListItem[]>([]);
 const loading = ref(false);
 const searching = ref(false);
 const total = ref(0);
-
-const toggleContent = (post: PostWithStatus) => {
-  post.isExpanded = !post.isExpanded;
-};
 
 const searchParams = ref({
   pageSize: 10,
@@ -182,417 +183,432 @@ const searchParams = ref({
   title: "",
   content: "",
   searchText: "",
-  tags: [],
+  tags: [] as string[],
 });
 
-const doSubmit = async() => {
-  searching.value = true;
+/**
+ * Strip raw Markdown syntax so feed list cards render clean plain-text excerpts.
+ */
+const stripMarkdown = (raw: string | undefined, truncate: boolean): string => {
+  if (!raw) return "";
+  const cleaned = raw
+    .replace(/```[\s\S]*?```/g, " [代码片段] ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/(\*|_)(.*?)\1/g, "$2")
+    .replace(/~~(.*?)~~/g, "$1")
+    .replace(/<[^>]+>/g, "")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/\r?\n+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  if (truncate && cleaned.length > 180) {
+    return cleaned.slice(0, 180) + "...";
+  }
+  return cleaned;
+};
+
+const hasLongExcerpt = (raw: string | undefined): boolean => {
+  return stripMarkdown(raw, false).length > 180;
+};
+
+const toggleContent = (post: PostListItem) => {
+  post.isExpanded = !post.isExpanded;
+};
+
+const fetchPosts = async (useSearchEndpoint = false) => {
+  const activeSearch = useSearchEndpoint || Boolean(searchParams.value.searchText.trim());
+  loading.value = true;
+  if (useSearchEndpoint) searching.value = true;
+
   try {
-  const res = await Service.searchPostVoByPageUsingPost(
-    searchParams.value
-  );
-  if (res.code === 200) {
-    total.value = res.data?.total ?? 0;
-      posts.value = res.data?.records.map((post: Post) => ({
-      ...post,
-      liked: false,
-      starred: false,
-      })) || [];
-    await Promise.all(
-      posts.value.map(async (post) => {
-        await checkLike(post.id, post);
-        await checkStar(post.id, post);
-      })
-    );
+    const res = activeSearch
+      ? await Service.listPostVoByPageUsingPost(searchParams.value)
+      : await Service.listPostVoByPageUsingPost(searchParams.value);
+
+    if (res.code === 200) {
+      total.value = res.data?.total ?? 0;
+      const records: PostVO[] = res.data?.records ?? [];
+      posts.value = records.map((post) => ({
+        ...post,
+        hasThumb: Boolean(post.hasThumb),
+        hasFavour: Boolean(post.hasFavour),
+        thumbNum: post.thumbNum ?? 0,
+        favourNum: post.favourNum ?? 0,
+        isExpanded: false,
+      }));
+    } else {
+      Message.error(res.message || "加载帖子列表失败");
     }
+  } catch (error) {
+    console.error("加载帖子失败:", error);
+    Message.error("加载帖子失败");
   } finally {
+    loading.value = false;
     searching.value = false;
   }
 };
 
-const fetchPostsAndCheckStatus = async () => {
-  loading.value = true;
-  try {
-  const res = await Service.listPostVoByPageUsingPost(
-    searchParams.value
-  );
-
-  if (res.code === 200) {
-    total.value = res.data?.total ?? 0;
-    // 初始化帖子列表，为每个帖子增加 liked 和 starred 属性
-      posts.value = res.data?.records.map((post: Post) => ({
-      ...post,
-      liked: false,
-      starred: false,
-      })) || [];
-
-    // 为每个帖子检查点赞和收藏状态
-    await Promise.all(
-      posts.value.map(async (post) => {
-        await checkLike(post.id, post);
-        await checkStar(post.id, post);
-      })
-    );
-    }
-  } finally {
-    loading.value = false;
-  }
+const doSubmit = async () => {
+  searchParams.value.current = 1;
+  await fetchPosts(true);
 };
 
 const onPageChange = (page: number) => {
-  searchParams.value = {
-    ...searchParams.value,
-    current: page,
-  };
+  searchParams.value.current = page;
+  fetchPosts();
 };
 
-/**
- * 监听 searchParams 变量，改变时触发页面的重新加载
- */
-watchEffect(() => {
-  fetchPostsAndCheckStatus();
+const onPageSizeChange = (pageSize: number) => {
+  searchParams.value.pageSize = pageSize;
+  searchParams.value.current = 1;
+  fetchPosts();
+};
+
+const onLikeChange = async (post: PostListItem) => {
+  if (!post.id || post._thumbPending) return;
+
+  const prevLiked = Boolean(post.hasThumb);
+  const prevCount = post.thumbNum ?? 0;
+
+  post._thumbPending = true;
+  post.hasThumb = !prevLiked;
+  post.thumbNum = Math.max(0, prevCount + (post.hasThumb ? 1 : -1));
+
+  try {
+    const res = await Service.doThumbUsingPost({ postId: post.id });
+    if (res.code !== 200) {
+      post.hasThumb = prevLiked;
+      post.thumbNum = prevCount;
+      Message.warning(res.message || "点赞操作失败，请先登录");
+    }
+  } catch {
+    post.hasThumb = prevLiked;
+    post.thumbNum = prevCount;
+    Message.error("点赞操作失败");
+  } finally {
+    post._thumbPending = false;
+  }
+};
+
+const onStarChange = async (post: PostListItem) => {
+  if (!post.id || post._favourPending) return;
+
+  const prevFavour = Boolean(post.hasFavour);
+  const prevCount = post.favourNum ?? 0;
+
+  post._favourPending = true;
+  post.hasFavour = !prevFavour;
+  post.favourNum = Math.max(0, prevCount + (post.hasFavour ? 1 : -1));
+
+  try {
+    const res = await Service.doPostFavourUsingPost({ postId: post.id });
+    if (res.code !== 200) {
+      post.hasFavour = prevFavour;
+      post.favourNum = prevCount;
+      Message.warning(res.message || "收藏操作失败，请先登录");
+    }
+  } catch {
+    post.hasFavour = prevFavour;
+    post.favourNum = prevCount;
+    Message.error("收藏操作失败");
+  } finally {
+    post._favourPending = false;
+  }
+};
+
+const goToPostDetail = (post: PostListItem) => {
+  if (!post.id) return;
+  router.push({ path: `/post/${post.id}` });
+};
+
+const formatTime = (time?: string) => {
+  if (!time) return "";
+  const date = dayjs(time);
+  const diffHours = dayjs().diff(date, "hour");
+  if (diffHours < 1) return "刚刚";
+  if (diffHours < 24) return `${diffHours} 小时前`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays} 天前`;
+  return date.format("YYYY-MM-DD");
+};
+
+onMounted(() => {
+  fetchPosts();
 });
-
-const checkLike = async (id: number | undefined, post: PostWithStatus) => {
-  if (id === undefined) return;
-  const res = await Service.checkThumbUsingPost(id);
-  // 直接在对应帖子对象上更新状态
-  post.liked = res.data;
-};
-
-const checkStar = async (id: number | undefined, post: PostWithStatus) => {
-  if (id === undefined) return;
-  const res = await Service.checkFavourUsingPost(id);
-  // 直接在对应帖子对象上更新状态
-  post.starred = res.data;
-};
-
-const onLikeChange = async (id: number | undefined) => {
-  if (id === undefined) return;
-  await Service.doThumbUsingPost({
-    postId: id,
-  });
-  // 再次检查更新点赞状态
-  const post = posts.value.find((post) => post.id === id);
-  if (post) {
-    await checkLike(id, post);
-  }
-};
-
-const onStarChange = async (id: number | undefined) => {
-  if (id === undefined) return;
-  await Service.doPostFavourUsingPost({
-    postId: id,
-  });
-  // 再次检查更新收藏状态
-  const post = posts.value.find((post) => post.id === id);
-  if (post) {
-    await checkStar(id, post);
-  }
-};
-
-onMounted(async () => {
-  await fetchPostsAndCheckStatus();
-});
-
-const router = useRouter();
-const goToPostDetail = (post: Post) => {
-  router.push({
-    path: `/post/${post.id}`,
-  });
-};
-
-// 格式化时间
-const formatTime = (time: string) => {
-  const date = new Date(time);
-  const now = new Date();
-  const diff = now.getTime() - date.getTime();
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const days = Math.floor(hours / 24);
-  
-  if (hours < 1) {
-    return '刚刚';
-  } else if (hours < 24) {
-    return `${hours}小时前`;
-  } else if (days < 7) {
-    return `${days}天前`;
-  } else {
-    return date.toLocaleDateString();
-  }
-};
 </script>
 
 <style lang="less" scoped>
 .post-view {
-  background: white;
-  border-radius: 20px;
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 }
 
-// 搜索区域
-.search-section {
-  padding: 32px;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
-  border-bottom: 1px solid #f1f5f9;
+.feed-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--soj-border);
 }
 
-.search-header {
-  margin-bottom: 24px;
-  
-  .section-title {
-    font-size: 24px;
-    font-weight: 700;
-    margin: 0 0 8px 0;
-    color: #1d2129;
-  }
-  
-  .section-subtitle {
-    font-size: 14px;
+.feed-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.section-title {
   margin: 0;
-    color: #86909c;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--soj-ink-primary);
+}
+
+.post-count {
+  font-size: 12px;
+  color: var(--soj-ink-muted);
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 380px;
+
+  .search-input {
+    flex: 1;
   }
 }
 
-.search-form {
-  .modern-search-form {
-    display: flex;
-    gap: 16px;
-    align-items: center;
-    
-    .search-input-wrapper {
-      flex: 1;
-      margin-bottom: 0;
-    }
-    
-    .search-input {
-      border-radius: 12px;
-      border: 2px solid #e2e8f0;
-      transition: all 0.3s ease;
-      
-      &:hover {
-        border-color: #165dff;
-      }
-      
-      &:focus-within {
-        border-color: #165dff;
-        box-shadow: 0 4px 12px rgba(22, 93, 255, 0.1);
-      }
-    }
-    
-    .search-btn {
-      height: 48px;
-      padding: 0 24px;
-      border-radius: 12px;
-      font-weight: 600;
-      background: linear-gradient(135deg, #165dff 0%, #4080ff 100%);
-      border: none;
-      transition: all 0.3s ease;
-      
-      &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(22, 93, 255, 0.3);
-      }
-    }
-  }
-}
-
-// 帖子列表
-.posts-list {
-  padding: 32px;
-}
-
-.modern-posts-list {
-  :deep(.arco-list-item) {
-  padding: 0;
-    border: none;
-    margin-bottom: 24px;
-  }
-  
-  :deep(.arco-pagination) {
-    margin-top: 32px;
-    justify-content: center;
-  }
-}
-
-.post-item {
-  background: #f8fafc;
-  border-radius: 16px;
-  padding: 24px;
-  transition: all 0.3s ease;
-  
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.1);
-    background: white;
-  }
-}
-
-.post-content {
+.feed-spin {
+  display: block;
   width: 100%;
 }
 
-.post-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 16px;
+.empty-feed {
+  padding: 56px 24px;
+  text-align: center;
+
+  .empty-icon {
+    font-size: 36px;
+    color: var(--soj-ink-muted);
+    margin-bottom: 10px;
+  }
+
+  .empty-title {
+    margin: 0 0 4px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--soj-ink-primary);
+  }
+
+  .empty-desc {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--soj-ink-secondary);
+  }
 }
 
-.user-info {
+.feed-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.post-row {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--soj-border);
+  transition: background-color 0.15s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover {
+    background: var(--soj-bg-hover);
+  }
+}
+
+.post-row-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  
+  margin-bottom: 10px;
+}
+
+.author-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
   .user-avatar {
-    border: 3px solid #e2e8f0;
-    transition: all 0.3s ease;
-    
-    &:hover {
-      border-color: #165dff;
-      transform: scale(1.05);
-    }
+    flex-shrink: 0;
+    border: 1px solid var(--soj-border);
+    background: var(--soj-accent-soft);
+    color: var(--soj-accent);
+    font-weight: 600;
   }
-  
-  .user-details {
-    .username {
-      font-size: 16px;
-      font-weight: 600;
-      color: #1d2129;
-      margin-bottom: 4px;
-    }
-    
-    .post-time {
-      font-size: 12px;
-      color: #86909c;
-    }
+
+  .username {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--soj-ink-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .meta-dot {
+    color: var(--soj-ink-muted);
+  }
+
+  .post-time {
+    font-size: 12px;
+    color: var(--soj-ink-muted);
+    white-space: nowrap;
   }
 }
 
-.post-actions {
+.post-tags {
   display: flex;
-  gap: 8px;
-  
-  .action-btn {
-    color: #86909c;
-    border-radius: 8px;
-    
-    &:hover {
-      color: #165dff;
-      background: #e8f3ff;
-    }
-  }
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tag-chip {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: var(--soj-radius-sm);
+  color: var(--soj-accent);
+  background: var(--soj-accent-soft);
 }
 
 .post-body {
-  margin-bottom: 20px;
-  
-  .post-title {
-    font-size: 18px;
-    font-weight: 600;
-    color: #1d2129;
-    margin: 0 0 12px 0;
-    line-height: 1.4;
+  cursor: pointer;
+  margin-bottom: 12px;
 }
 
-  .post-text {
-    font-size: 14px;
-    color: #4e5969;
-    line-height: 1.6;
-    margin: 0;
-    
-    &.expanded {
-      display: block;
-    }
+.post-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--soj-ink-primary);
+  transition: color 0.15s ease;
+
+  .post-body:hover & {
+    color: var(--soj-accent);
   }
 }
 
-.post-stats {
+.post-excerpt {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--soj-ink-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+
+  &.expanded {
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+  }
+}
+
+.post-footer {
   display: flex;
-  gap: 24px;
-  
-  .stat-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    padding: 8px 12px;
-    border-radius: 8px;
-    transition: all 0.3s ease;
-    
-    &:hover {
-      background: #e8f3ff;
-    }
-    
-    .stat-icon {
-      font-size: 16px;
-      color: #86909c;
-      transition: all 0.3s ease;
-      
-      &.active {
-        color: #f53f3f;
-        animation: pulse 0.6s ease;
-      }
-      
-      &:hover {
-        transform: scale(1.1);
-      }
-    }
-    
-    .stat-number {
-      font-size: 14px;
-      font-weight: 500;
-      color: #1d2129;
-    }
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.post-metrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metric-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--soj-radius-sm);
+  background: transparent;
+  color: var(--soj-ink-secondary);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--soj-bg-subtle);
+    color: var(--soj-ink-primary);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &.metric-btn--like.active {
+    color: var(--soj-wa);
+    background: var(--soj-wa-bg);
+  }
+
+  &.metric-btn--star.active {
+    color: var(--soj-tle);
+    background: var(--soj-tle-bg);
   }
 }
 
-// 动画效果
-@keyframes pulse {
-  0% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.2);
-  }
-  100% {
-    transform: scale(1);
-  }
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-// 响应式设计
+.feed-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 16px 20px;
+  border-top: 1px solid var(--soj-border);
+}
+
 @media (max-width: 768px) {
-  .search-section,
-  .posts-list {
-    padding: 20px;
-  }
-  
-  .search-form .modern-search-form {
+  .feed-header {
     flex-direction: column;
     align-items: stretch;
-    
-    .search-btn {
-      width: 100%;
-    }
   }
-  
-  .post-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
+
+  .search-bar {
+    max-width: none;
   }
-  
-  .post-actions {
-    width: 100%;
-    justify-content: flex-end;
+
+  .post-row {
+    padding: 14px 16px;
   }
-  
-  .post-stats {
-    gap: 16px;
-    
-    .stat-item {
-      padding: 6px 8px;
-    }
+
+  .post-row-header {
+    flex-wrap: wrap;
   }
 }
 </style>
