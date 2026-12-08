@@ -1,421 +1,306 @@
 <template>
-  <div class="announcement-view">
-    <!-- 公告头部 -->
-    <div class="announcement-header">
-      <div class="header-info">
-        <h3 class="title">最新公告</h3>
-        <p class="subtitle">重要信息及时了解</p>
+  <section class="announcement-view">
+    <div class="module-header">
+      <div class="header-title">
+        <icon-notification class="header-icon" />
+        <h3 class="title">系统公告</h3>
       </div>
       <div class="header-actions">
-        <a-button type="text" size="small" @click="refreshAnnouncements">
-          <template #icon>
-            <icon-refresh />
-          </template>
-          刷新
+        <a-button type="text" size="mini" :loading="loading" @click="loadAnnouncements">
+          <template #icon><icon-refresh /></template>
         </a-button>
-        <a-button type="text" size="small" @click="showAllAnnouncements">
-          <template #icon>
-            <icon-more />
-          </template>
-          更多
+        <a-button type="text" size="mini" @click="showAllAnnouncements">
+          全部
         </a-button>
       </div>
     </div>
 
-    <!-- 公告内容 -->
-    <div class="announcement-content" v-if="activeAnnouncement">
-      <div class="announcement-card">
-        <div class="announcement-badge">
-          <icon-notification />
-          <span>重要</span>
-        </div>
-        <div class="announcement-body">
-          <h4 class="announcement-title">{{ activeAnnouncement.title }}</h4>
-          <p class="announcement-text">{{ activeAnnouncement.content }}</p>
-          <div class="announcement-meta">
-            <span class="announcement-time">
-              <icon-clock-circle />
-              {{ formatTime(activeAnnouncement.createTime) }}
-            </span>
-            <span class="announcement-author" v-if="activeAnnouncement.user">
-              <icon-user />
-              {{ activeAnnouncement.user.userName }}
-            </span>
-          </div>
-        </div>
+    <div v-if="activeAnnouncement" class="active-notice">
+      <div v-if="activeIndex === 0" class="notice-badge">最新</div>
+      <h4 class="notice-title">{{ activeAnnouncement.title }}</h4>
+      <p class="notice-text">{{ stripMarkdown(activeAnnouncement.content) }}</p>
+      <div class="notice-meta tabular-nums">
+        <span class="meta-item">
+          <icon-clock-circle />
+          {{ formatTime(activeAnnouncement.createTime) }}
+        </span>
+        <span class="meta-item" v-if="activeAnnouncement.user?.userName">
+          <icon-user />
+          {{ activeAnnouncement.user.userName }}
+        </span>
       </div>
     </div>
 
-    <!-- 无公告状态 -->
-    <div class="empty-state" v-else>
-      <div class="empty-icon">
-        <icon-notification />
-      </div>
+    <div v-else class="empty-state">
+      <icon-notification class="empty-icon" />
       <p class="empty-text">暂无公告</p>
     </div>
 
-    <!-- 公告列表（如果有多个公告） -->
-    <div class="announcement-list" v-if="announcements.length > 1">
-      <div class="list-header">
-        <span class="list-title">更多公告</span>
-        <span class="list-count">({{ announcements.length }})</span>
-      </div>
-      <div class="list-items">
-        <div 
-          v-for="(announcement, index) in announcements.slice(1, 4)" 
-          :key="announcement.id"
-          class="list-item"
-          :class="{ active: index === activeIndex - 1 }"
-          @click="setActiveAnnouncement(index + 1)"
-        >
-          <div class="item-dot"></div>
-          <div class="item-content">
-            <div class="item-title">{{ announcement.title }}</div>
-            <div class="item-time">{{ formatTime(announcement.createTime) }}</div>
-          </div>
-        </div>
+    <div v-if="announcements.length > 1" class="notice-list">
+      <div
+        v-for="(item, idx) in announcements.slice(0, 4)"
+        :key="item.id ?? idx"
+        class="notice-row"
+        :class="{ active: idx === activeIndex }"
+        @click="setActiveAnnouncement(idx)"
+      >
+        <span class="row-dot" />
+        <span class="row-title">{{ item.title }}</span>
+        <span class="row-time tabular-nums">{{ formatShortDate(item.createTime) }}</span>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
-<script setup>
-import { onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+<script setup lang="ts">
+import { onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
+import dayjs from "@/utils/dayjs";
 import { Service } from "../../../generated";
-import { 
-  IconRefresh, 
-  IconMore, 
-  IconNotification, 
-  IconClockCircle, 
-  IconUser 
-} from '@arco-design/web-vue/es/icon';
+import type { Announcement } from "../../../generated";
+import {
+  IconClockCircle,
+  IconNotification,
+  IconRefresh,
+  IconUser,
+} from "@arco-design/web-vue/es/icon";
 
-const announcements = ref([]);
-const activeIndex = ref(0);
-const activeAnnouncement = ref(null);
-const loading = ref(false);
+interface AnnouncementWithUser extends Announcement {
+  user?: {
+    userName?: string;
+  };
+}
+
 const router = useRouter();
+const announcements = ref<AnnouncementWithUser[]>([]);
+const activeIndex = ref(0);
+const activeAnnouncement = ref<AnnouncementWithUser | null>(null);
+const loading = ref(false);
 
-// 加载数据并初始化激活公告
-onMounted(async () => {
-  await loadAnnouncements();
-});
-
-// 加载公告数据
 const loadAnnouncements = async () => {
   loading.value = true;
   try {
     const res = await Service.getAllVisibleUsingGet();
-    if (res.code === 200 && res.data.length > 0) {
-      announcements.value = res.data;
-      // 初始化显示第一个公告的内容
-      activeAnnouncement.value = res.data[0];
+    if (res.code === 200 && Array.isArray(res.data) && res.data.length > 0) {
+      announcements.value = [...res.data].sort(
+        (a, b) => (Date.parse(b.createTime ?? "") || 0) - (Date.parse(a.createTime ?? "") || 0)
+      );
       activeIndex.value = 0;
+      activeAnnouncement.value = announcements.value[0];
+    } else {
+      announcements.value = [];
+      activeAnnouncement.value = null;
     }
   } catch (error) {
-    console.error('加载公告失败:', error);
+    console.error("加载公告失败:", error);
   } finally {
     loading.value = false;
   }
 };
 
-// 刷新公告
-const refreshAnnouncements = async () => {
-  await loadAnnouncements();
-};
-
-// 显示所有公告
 const showAllAnnouncements = () => {
-  router.push('/announcements');
+  router.push("/announcements");
 };
 
-// 设置激活的公告
-const setActiveAnnouncement = (index) => {
+const setActiveAnnouncement = (index: number) => {
   activeIndex.value = index;
-  activeAnnouncement.value = announcements.value[index];
+  activeAnnouncement.value = announcements.value[index] ?? null;
 };
 
-// 格式化时间
-const formatTime = (time) => {
-  const date = new Date(time);
-  const now = new Date();
-  const diff = now - date;
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const days = Math.floor(hours / 24);
-  
-  if (hours < 1) {
-    return '刚刚';
-  } else if (hours < 24) {
-    return `${hours}小时前`;
-  } else if (days < 7) {
-    return `${days}天前`;
-  } else {
-    return date.toLocaleDateString();
-  }
+const stripMarkdown = (raw?: string) => {
+  if (!raw) return "";
+  return raw
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/[#*`_~>]/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 };
+
+const formatTime = (time?: string) => {
+  if (!time) return "";
+  const date = dayjs(time);
+  const diffHours = dayjs().diff(date, "hour");
+  if (diffHours < 1) return "刚刚";
+  if (diffHours < 24) return `${diffHours} 小时前`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays} 天前`;
+  return date.format("YYYY-MM-DD");
+};
+
+const formatShortDate = (time?: string) => {
+  if (!time) return "";
+  return dayjs(time).format("MM-DD");
+};
+
+onMounted(() => {
+  loadAnnouncements();
+});
 </script>
 
 <style lang="less" scoped>
 .announcement-view {
-  padding: 24px;
-  background: white;
-  border-radius: 20px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
+  padding: 16px;
 }
 
-// 公告头部
-.announcement-header {
+.module-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  justify-content: space-between;
+  margin-bottom: 12px;
 }
 
-.header-info {
-  .title {
-    font-size: 20px;
-    font-weight: 700;
-    margin: 0 0 4px 0;
-    color: #1d2129;
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .header-icon {
+    font-size: 16px;
+    color: var(--soj-accent);
   }
-  
-  .subtitle {
-    font-size: 14px;
+
+  .title {
     margin: 0;
-    color: #86909c;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--soj-ink-primary);
   }
 }
 
 .header-actions {
   display: flex;
-  gap: 8px;
-  
-  .arco-btn {
-    color: #86909c;
-    
-    &:hover {
-      color: #165dff;
-      background: #e8f3ff;
-    }
-  }
-}
-
-// 公告内容
-.announcement-content {
-  margin-bottom: 24px;
-}
-
-.announcement-card {
-  background: linear-gradient(135deg, #fff7e6 0%, #ffe7ba 100%);
-  border: 1px solid #ffd591;
-  border-radius: 16px;
-  padding: 20px;
-  position: relative;
-  overflow: hidden;
-  
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 4px;
-    height: 100%;
-    background: linear-gradient(135deg, #fa8c16 0%, #ffa940 100%);
-  }
-}
-
-.announcement-badge {
-  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(250, 140, 22, 0.1);
-  color: #fa8c16;
-  padding: 4px 12px;
-  border-radius: 20px;
-  font-size: 12px;
+  gap: 2px;
+}
+
+.active-notice {
+  padding: 12px 14px;
+  border-radius: var(--soj-radius-sm);
+  background: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+}
+
+.notice-badge {
+  display: inline-block;
+  font-size: 11px;
   font-weight: 600;
-  margin-bottom: 16px;
-  
-  .arco-icon {
-    font-size: 14px;
-  }
+  padding: 1px 7px;
+  border-radius: var(--soj-radius-sm);
+  color: var(--soj-tle);
+  background: var(--soj-tle-bg);
+  margin-bottom: 8px;
 }
 
-.announcement-body {
-  .announcement-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: #1d2129;
-    margin: 0 0 12px 0;
-    line-height: 1.4;
-  }
-  
-  .announcement-text {
-    font-size: 14px;
-    color: #4e5969;
-    line-height: 1.6;
-    margin: 0 0 16px 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
+.notice-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--soj-ink-primary);
 }
 
-.announcement-meta {
+.notice-text {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--soj-ink-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.notice-meta {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   font-size: 12px;
-  color: #86909c;
-  
-  .announcement-time,
-  .announcement-author {
-    display: flex;
+  color: var(--soj-ink-muted);
+
+  .meta-item {
+    display: inline-flex;
     align-items: center;
     gap: 4px;
-    
-    .arco-icon {
-      font-size: 14px;
-    }
   }
 }
 
-// 空状态
 .empty-state {
   text-align: center;
-  padding: 40px 20px;
-  
+  padding: 24px 12px;
+  color: var(--soj-ink-muted);
+
   .empty-icon {
-    width: 64px;
-    height: 64px;
-    background: #f7f8fa;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 16px;
-    color: #c9cdd4;
     font-size: 24px;
+    margin-bottom: 6px;
   }
-  
+
   .empty-text {
-    font-size: 14px;
-    color: #86909c;
     margin: 0;
+    font-size: 13px;
   }
 }
 
-// 公告列表
-.announcement-list {
-  border-top: 1px solid #f2f3f5;
-  padding-top: 20px;
-  
-  .list-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
-    
-    .list-title {
-      font-size: 16px;
-      font-weight: 600;
-      color: #1d2129;
-    }
-    
-    .list-count {
-      font-size: 12px;
-      color: #86909c;
-      background: #f7f8fa;
-      padding: 2px 8px;
-      border-radius: 12px;
-    }
-  }
-}
-
-.list-items {
+.notice-list {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--soj-border);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 4px;
 }
 
-.list-item {
+.notice-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 8px;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--soj-radius-sm);
   cursor: pointer;
-  transition: all 0.3s ease;
-  
+  transition: background-color 0.15s ease;
+
   &:hover {
-    background: #f7f8fa;
+    background: var(--soj-bg-hover);
   }
-  
+
   &.active {
-    background: #e8f3ff;
-    
-    .item-dot {
-      background: #165dff;
+    background: var(--soj-accent-soft);
+
+    .row-dot {
+      background: var(--soj-accent);
     }
-    
-    .item-title {
-      color: #165dff;
-    }
-  }
-  
-  .item-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #c9cdd4;
-    flex-shrink: 0;
-    transition: all 0.3s ease;
-  }
-  
-  .item-content {
-    flex: 1;
-    
-    .item-title {
-      font-size: 14px;
-      font-weight: 500;
-      color: #1d2129;
-      margin-bottom: 4px;
-      line-height: 1.4;
-    }
-    
-    .item-time {
-      font-size: 12px;
-      color: #86909c;
+
+    .row-title {
+      color: var(--soj-accent);
+      font-weight: 600;
     }
   }
 }
 
-// 响应式设计
-@media (max-width: 768px) {
-  .announcement-view {
-    padding: 16px;
-  }
-  
-  .announcement-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-  }
-  
-  .announcement-card {
-    padding: 16px;
-  }
-  
-  .announcement-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  
-  .list-item {
-    padding: 8px;
-  }
+.row-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--soj-border-strong);
+  flex-shrink: 0;
+}
+
+.row-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--soj-ink-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-time {
+  font-size: 11px;
+  color: var(--soj-ink-muted);
+  flex-shrink: 0;
 }
 </style>

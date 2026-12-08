@@ -1,27 +1,22 @@
 import { computed } from "vue";
-import {
-  EChartsOption,
-} from 'echarts/types/dist/shared';
+import type { EChartsOption } from "echarts/types/dist/shared";
+import { useThemeStore } from "@/stores/theme";
 
-// for code hints
-// import { SeriesOption } from 'echarts';
-// Because there are so many configuration items, this provides a relatively convenient code hint.
-// When using vue, pay attention to the reactive issues. It is necessary to ensure that corresponding functions can be triggered, TypeScript does not report errors, and code writing is convenient.
-interface optionsFn {
+interface OptionsFn {
   (isDark: boolean): EChartsOption;
 }
 
-export default function useChartOption(sourceOption: optionsFn) {
-  const isDark = computed(() => {
-    return false;
-  });
-  // echarts support https://echarts.apache.org/zh/theme-builder.html
-  // It's not used here
-  // TODO echarts themes
+export default function useChartOption(sourceOption: OptionsFn) {
+  const themeStore = useThemeStore();
+
+  const isDark = computed(() => themeStore.isDark);
+
   const chartOption = computed<EChartsOption>(() => {
     return sourceOption(isDark.value);
   });
+
   return {
+    isDark,
     chartOption,
   };
 }

@@ -1,6 +1,5 @@
 <template>
-  <a-watermark :content=contest?.id alpha="0.3">
-  <div class="contest-problem-view">
+    <div class="contest-problem-view">
     <a-spin :loading="loading" class="loading-container">
       <!-- 比赛导航栏 -->
       <div class="contest-navbar">
@@ -55,7 +54,7 @@
                     :class="{
                       active: currentProblemId === problem.questionId,
                       solved: getProblemStatus(problem.questionId) === 'AC',
-                      attempted: getProblemStatus(problem.questionId) && getProblemStatus(problem.questionId) !== 'AC'
+                      attempted: getProblemStatus(problem.questionId) === 'WA'
                     }"
                     @click="switchProblem(problem.questionId)"
                   >
@@ -64,7 +63,8 @@
                     <div class="problem-score">{{ problem.score }}分</div>
                     <div class="problem-status">
                       <icon-check-circle v-if="getProblemStatus(problem.questionId) === 'AC'" class="ac-icon" />
-                      <icon-close-circle v-else-if="getProblemStatus(problem.questionId)" class="wa-icon" />
+                      <icon-clock-circle v-else-if="getProblemStatus(problem.questionId) === 'pending'" aria-label="待判定" />
+                      <icon-close-circle v-else-if="getProblemStatus(problem.questionId) === 'WA'" class="wa-icon" />
                     </div>
                   </div>
                 </div>
@@ -125,7 +125,7 @@
                           </div>
                           <div class="meta-item">
                             <span class="label">内存限制：</span>
-                            <span class="value">{{ currentProblem.memoryLimit || 128 }}MB</span>
+                            <span class="value">{{ (currentProblem.memoryLimit || 131072) / 1024 }}MB</span>
                           </div>
                         </div>
 
@@ -187,31 +187,31 @@
                         :scroll="{ x: 'max-content' }"
                       >
                         <template #columns>
-                          <a-table-column title="提交时间" width="160">
+                          <a-table-column title="提交时间" :width="160">
                             <template #cell="{ record }">
                               {{ formatDateTime(record.submitTime) }}
                             </template>
                           </a-table-column>
-                          <a-table-column title="语言" data-index="language" width="80" />
-                          <a-table-column title="状态" width="100">
+                          <a-table-column title="语言" data-index="language" :width="80" />
+                          <a-table-column title="状态" :width="100">
                             <template #cell="{ record }">
                               <a-tag :color="getSubmissionStatusColor(record.status)">
-                                {{ getSubmissionStatusText(record.status) }}
+                                {{ getSubmissionStatusText(record.status, record.judgeInfo) }}
                               </a-tag>
                             </template>
                           </a-table-column>
-                          <a-table-column title="得分" data-index="score" width="80" />
-                          <a-table-column title="时间" width="100">
+                          <a-table-column title="得分" data-index="score" :width="80" />
+                          <a-table-column title="时间" :width="100">
                             <template #cell="{ record }">
                               {{ getExecutionTime(record.judgeInfo) }}
                             </template>
                           </a-table-column>
-                          <a-table-column title="内存" width="100">
+                          <a-table-column title="内存" :width="100">
                             <template #cell="{ record }">
                               {{ getMemoryUsage(record.judgeInfo) }}
                             </template>
                           </a-table-column>
-                          <a-table-column title="操作" width="100">
+                          <a-table-column title="操作" :width="100">
                             <template #cell="{ record }">
                               <a-button
                                 size="small"
@@ -298,7 +298,7 @@
           <div class="info-item">
             <span class="label">状态:</span>
             <a-tag :color="getSubmissionStatusColor(selectedSubmission.status)">
-              {{ getSubmissionStatusText(selectedSubmission.status) }}
+              {{ getSubmissionStatusText(selectedSubmission.status, selectedSubmission.judgeInfo) }}
             </a-tag>
           </div>
           <div class="info-item">
@@ -324,16 +324,17 @@
       </div>
     </a-modal>
   </div>
-  </a-watermark>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch, nextTick } from 'vue'
+import { useContestClock } from '@/hooks/useContestClock'
+import { normalizeContestQuestion, submissionVerdict, bestContestScore } from '@/utils/contest'
 import { useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { Service } from '../../../generated'
 import type { ContestVO, ContestSubmission } from '../../../generated'
-import moment from 'moment'
+import dayjs from '@/utils/dayjs'
 import Monaco from '@/components/CodeEditor.vue'
 import MdViewerV3 from '@/components/MdViewerV3.vue'
 
@@ -343,9 +344,15 @@ const router = useRouter()
 // 基础数据
 const contest = ref<ContestVO>()
 const currentProblem = ref<any>()
-const currentProblemId = ref<number>()
+const currentProblemId = ref<number | string>()
 const problemSubmissions = ref<ContestSubmission[]>([])
-const problemStatusMap = ref<Map<number, string>>(new Map()) // 存储题目状态映射
+const problemScoreMap = ref<Map<string, number>>(new Map())
+const problemStatusMap = ref<Map<string, string>>(new Map()) // 存储题目状态映射
+const now = useContestClock(contest, () => loadContestInfo())
+const virtualParticipation = ref<any>()
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+let stopped = false
+const hasPending = ref(false)
 const loading = ref(false)
 const submitting = ref(false)
 const activeTab = ref('problem')
@@ -354,7 +361,18 @@ const selectedSubmission = ref<any>()
 
 // 代码编辑器
 const selectedLanguage = ref('java')
-const code = ref('')
+const drafts = ref(new Map<string, string>())
+const draftKey = computed(() => JSON.stringify([String(contest.value?.id), String(currentProblemId.value), selectedLanguage.value]))
+const problemKey = computed(() => JSON.stringify([String(contest.value?.id), String(currentProblemId.value)]))
+const code = computed({
+  get: () => drafts.value.get(draftKey.value) ?? '',
+  set: (value: string) => { drafts.value.set(draftKey.value, value) },
+})
+let contestVersion = 0
+let detailVersion = 0
+let historyVersion = 0
+let statusVersion = 0
+let pollingVersion = 0
 
 // 处理代码变化
 const handleCodeChange = (newCode: string) => {
@@ -374,17 +392,7 @@ const solvedCount = computed(() => {
   return count
 })
 
-const totalScore = computed(() => {
-  if (!contest.value?.questions || !problemStatusMap.value.size) return 0
-
-  let score = 0
-  for (const question of contest.value.questions) {
-    if (question.questionId && getProblemStatus(question.questionId) === 'AC') {
-      score += question.score || 0
-    }
-  }
-  return score
-})
+const totalScore = computed(() => [...problemScoreMap.value.values()].reduce((sum, score) => sum + score, 0))
 
 // 获取题目标签 (A, B, C...)
 const getProblemLabel = (index: number) => {
@@ -402,27 +410,34 @@ const getProblemIndex = () => {
     })
     return 0
   }
-  const index = contest.value.questions.findIndex(q => q.questionId === currentProblemId.value)
+  const index = contest.value.questions.findIndex(q => String(q.questionId) === String(currentProblemId.value))
   // console.log('Debug: Problem index:', index, 'for problemId:', currentProblemId.value)
   return index >= 0 ? index : 0
 }
 
 // 加载比赛信息
 const loadContestInfo = async () => {
+  const version = ++contestVersion
   loading.value = true
   try {
     const contestId = route.params.contestId as string
 
     const response = await Service.getContestByIdUsingGet(contestId as any)
+    if (version !== contestVersion || stopped) return
     if (response.code === 200 && response.data) {
       contest.value = response.data
+      const participation = await Service.getVirtualParticipationDetailUsingGet(contestId as any)
+      if (version !== contestVersion || stopped) return
+      if (participation.code === 200) virtualParticipation.value = participation.data
 
       // 加载比赛题目列表
       const questionsResponse = await Service.getContestQuestionsUsingGet(contestId as any)
+      if (version !== contestVersion || stopped) return
       if (questionsResponse.code === 200 && questionsResponse.data) {
         contest.value.questions = questionsResponse.data
         // 加载题目状态
         await loadAllProblemStatus()
+        if (version !== contestVersion || stopped) return
       }
 
       // 检查当前路由是否已经有 problemId
@@ -448,12 +463,15 @@ const loadContestInfo = async () => {
     console.error('获取比赛信息失败:', error)
     Message.error('获取比赛信息失败')
   } finally {
-    loading.value = false
+    if (version === contestVersion) loading.value = false
   }
 }
 
 // 加载题目详情
 const loadProblemDetail = async () => {
+  const version = ++detailVersion
+  currentProblem.value = undefined
+  problemSubmissions.value = []
   // console.log('Debug: Loading problem detail for ID:', currentProblemId.value)
 
   if (!currentProblemId.value) {
@@ -464,9 +482,9 @@ const loadProblemDetail = async () => {
   try {
     // 从已加载的比赛题目列表中找到当前题目
     if (contest.value?.questions) {
-      const problem = contest.value.questions.find(q => q.questionId === currentProblemId.value)
+      const problem = contest.value.questions.find(q => String(q.questionId) === String(currentProblemId.value))
       if (problem) {
-        currentProblem.value = problem
+        currentProblem.value = normalizeContestQuestion(problem)
         // 直接加载当前题目的提交记录
         await loadCurrentProblemSubmissions()
         return
@@ -479,6 +497,7 @@ const loadProblemDetail = async () => {
     const contestId = route.params.contestId as string
     //console.log('Debug: Reloading contest questions for:', contestId)
     const response = await Service.getContestQuestionsUsingGet(contestId as any)
+    if (version !== detailVersion || stopped) return
     if (response.code === 200 && response.data) {
       //console.log('Debug: Got contest questions:', response.data.length)
       // 设置比赛题目列表
@@ -487,10 +506,10 @@ const loadProblemDetail = async () => {
       }
 
       // 找到当前题目
-      const problem = response.data.find((q: any) => q.questionId === currentProblemId.value)
+      const problem = response.data.find((q: any) => String(q.questionId) === String(currentProblemId.value))
       if (problem) {
         //console.log('Debug: Found problem in new data:', problem.title)
-        currentProblem.value = problem
+        currentProblem.value = normalizeContestQuestion(problem)
         await loadCurrentProblemSubmissions()
       } else {
         console.log('Debug: Problem still not found in new data')
@@ -505,31 +524,42 @@ const loadProblemDetail = async () => {
 
 // 加载所有题目的状态信息
 const loadAllProblemStatus = async () => {
+  const version = ++statusVersion
   if (!contest.value?.id || !contest.value?.questions) return
 
   try {
     // 获取我的所有提交记录
-    const response = await Service.getMySubmissionsUsingGet(contest.value.id, 1, undefined, 1000)
-
-    if (response.code === 200 && response.data?.records) {
-      const submissions = response.data.records
+    const submissions: ContestSubmission[] = []
+    for (let page = 1; ; page++) {
+      const response = await Service.getMySubmissionsUsingGet(contest.value.id, page, undefined, 1000)
+      if (version !== statusVersion || stopped) return
+      if (response.code !== 200 || !response.data?.records) throw new Error(response.message || '获取提交失败')
+      submissions.push(...response.data.records)
+      if (submissions.length >= (response.data.total || 0) || response.data.records.length < 1000) break
+    }
+    hasPending.value = submissions.some(s => (s.status ?? 0) < 2)
+    {
+      problemScoreMap.value.clear()
 
       // 为每个题目计算最优状态
       contest.value.questions.forEach(question => {
         if (!question.questionId) return
 
-        const questionSubmissions = submissions.filter(s => s.questionId === question.questionId)
+        const questionSubmissions = submissions.filter(s => String(s.questionId) === String(question.questionId))
 
+        problemScoreMap.value.set(String(question.questionId), bestContestScore(questionSubmissions))
         if (questionSubmissions.length === 0) {
-          problemStatusMap.value.delete(question.questionId)
+          problemStatusMap.value.delete(String(question.questionId))
         } else {
           // 检查是否有AC
           const hasAC = questionSubmissions.some(s => s.status === 2)
           if (hasAC) {
-            problemStatusMap.value.set(question.questionId, 'AC')
+            problemStatusMap.value.set(String(question.questionId), 'AC')
+          } else if (questionSubmissions.some(s => (s.status ?? 0) < 2)) {
+            problemStatusMap.value.set(String(question.questionId), 'pending')
           } else {
             // 如果没有AC，标记为已尝试
-            problemStatusMap.value.set(question.questionId, 'WA')
+            problemStatusMap.value.set(String(question.questionId), 'WA')
           }
         }
       })
@@ -543,6 +573,8 @@ const loadAllProblemStatus = async () => {
 
 // 直接获取当前题目的我的提交记录
 const loadCurrentProblemSubmissions = async () => {
+  const version = ++historyVersion
+  const scope = problemKey.value
   if (!contest.value?.id || !currentProblemId.value) return
 
   try {
@@ -554,7 +586,7 @@ const loadCurrentProblemSubmissions = async () => {
       50
     )
 
-    if (response.code === 200 && response.data?.records) {
+    if (version === historyVersion && scope === problemKey.value && !stopped && response.code === 200 && response.data?.records) {
       problemSubmissions.value = response.data.records
       console.log('Debug: Loaded current problem submissions:', problemSubmissions.value.length)
     }
@@ -592,6 +624,8 @@ const switchProblem = async (problemId: any) => {
 
 // 提交代码
 const submitCode = async () => {
+  if (submitting.value || !contest.value?.questions?.some(q => String(q.questionId) === String(currentProblemId.value))) return
+  const scope = problemKey.value
   const codeContent = code.value || ''
   if (!codeContent.trim()) {
     Message.error('请输入代码')
@@ -603,19 +637,18 @@ const submitCode = async () => {
     const response = await Service.submitContestQuestionUsingPost(
       contest.value!.id as any,
       {
-        questionId: currentProblemId.value!,
+        questionId: currentProblemId.value! as any,
         language: selectedLanguage.value,
         code: codeContent
       }
     )
 
+    if (stopped || scope !== problemKey.value) return
     if (response.code === 200) {
       Message.success('代码已提交！')
-      // 刷新提交记录和题目状态
-      setTimeout(() => {
-        loadCurrentProblemSubmissions()
-        loadAllProblemStatus()
-      }, 1000)
+      activeTab.value = 'submissions'
+      hasPending.value = true
+      await refreshJudgeResults()
     } else {
       Message.error(response.message || '提交失败')
     }
@@ -656,13 +689,14 @@ const getContestTypeColor = (type?: number) => {
 const getTimeInfo = () => {
   if (!contest.value) return ''
 
-  if (contest.value.status === 1) {
-    const endTime = moment(contest.value.endTime)
-    const now = moment()
-    const remaining = endTime.diff(now)
+  if (contest.value.status === 1 || virtualParticipation.value?.status === 1) {
+    const endTime = virtualParticipation.value?.status === 1
+      ? dayjs(virtualParticipation.value.startTime).add(virtualParticipation.value.duration || dayjs(contest.value.endTime).diff(dayjs(contest.value.startTime), 'minute'), 'minute')
+      : dayjs(contest.value.endTime)
+    const remaining = endTime.diff(dayjs(now.value))
 
     if (remaining > 0) {
-      const duration = moment.duration(remaining)
+      const duration = dayjs.duration(remaining)
       const hours = Math.floor(duration.asHours())
       const minutes = duration.minutes()
       return `剩余时间: ${hours}:${minutes.toString().padStart(2, '0')}`
@@ -673,38 +707,27 @@ const getTimeInfo = () => {
 }
 
 const formatDateTime = (dateTime?: string) => {
-  return dateTime ? moment(dateTime).format('MM-DD HH:mm') : ''
+  return dateTime ? dayjs(dateTime).format('MM-DD HH:mm') : ''
 }
 
-const getProblemStatus = (problemId?: number) => {
+const getProblemStatus = (problemId?: number | string) => {
   if (!problemId) return null
-  return problemStatusMap.value.get(problemId) || null
+  return problemStatusMap.value.get(String(problemId)) || null
 }
 
 const getMonacoLanguage = (lang: string) => {
   const langMap: Record<string, string> = {
     java: 'java',
     cpp: 'cpp',
+    c: 'c',
+    go: 'go',
     python: 'python',
     javascript: 'javascript'
   }
   return langMap[lang] || 'java'
 }
 
-const getSubmissionStatusText = (status: number) => {
-  const statusMap: Record<number, string> = {
-    0: 'Pending',
-    1: 'Judging',
-    2: 'AC',
-    3: 'WA',
-    4: 'TLE',
-    5: 'MLE',
-    6: 'RE',
-    7: 'CE',
-    8: 'PE'
-  }
-  return statusMap[status] || 'Unknown'
-}
+const getSubmissionStatusText = submissionVerdict
 
 const getSubmissionStatusColor = (status: number) => {
   const colorMap: Record<number, string> = {
@@ -748,6 +771,22 @@ const viewSubmissionCode = (submission: any) => {
 }
 
 // 监听路由变化
+const enterContestRoute = async () => {
+  ++detailVersion; ++historyVersion; ++statusVersion; ++pollingVersion
+  const id = route.params.contestId
+  clearTimeout(pollTimer)
+  contest.value = undefined
+  currentProblemId.value = undefined
+  currentProblem.value = undefined
+  virtualParticipation.value = undefined
+  problemSubmissions.value = []
+  problemScoreMap.value.clear()
+  problemStatusMap.value.clear()
+  hasPending.value = false
+  await loadContestInfo()
+  if (!stopped && id === route.params.contestId && hasPending.value) await refreshJudgeResults()
+}
+watch(() => route.params.contestId, enterContestRoute)
 watch(() => route.params.problemId, async (newId, oldId) => {
   console.log('Debug: Route change detected:', { newId, oldId, currentProblemId: currentProblemId.value })
 
@@ -765,6 +804,17 @@ watch(() => route.params.problemId, async (newId, oldId) => {
   }
 }, { immediate: false })
 
+const refreshJudgeResults = async () => {
+  const version = ++pollingVersion
+  clearTimeout(pollTimer)
+  await Promise.all([loadCurrentProblemSubmissions(), loadAllProblemStatus()])
+  if (version !== pollingVersion || stopped) return
+  // 两个读取可能跨过判题完成时刻，列表仍待判时继续刷新。
+  hasPending.value = hasPending.value || problemSubmissions.value.some(s => (s.status ?? 0) < 2)
+  if (!stopped && hasPending.value) pollTimer = setTimeout(refreshJudgeResults, 2000)
+}
+onUnmounted(() => { stopped = true; clearTimeout(pollTimer) })
+
 // 页面加载
 onMounted(async () => {
   console.log('Debug: Component mounted, current route:', route.params)
@@ -773,7 +823,7 @@ onMounted(async () => {
   await nextTick()
 
   try {
-    await loadContestInfo()
+    await enterContestRoute()
   } catch (error) {
     console.error('Failed to load contest info:', error)
   }
@@ -783,7 +833,7 @@ onMounted(async () => {
 <style scoped lang="less">
 .contest-problem-view {
   min-height: 100vh;
-  background: #f5f5f5;
+  background-color: var(--soj-bg-page);
 }
 
 .loading-container {
@@ -792,7 +842,7 @@ onMounted(async () => {
 }
 
 .contest-navbar {
-  background: white;
+  background-color: var(--soj-bg-surface);
   border-bottom: 1px solid #e5e6eb;
   position: sticky;
   top: 0;
@@ -859,7 +909,7 @@ onMounted(async () => {
         cursor: pointer;
         transition: all 0.2s;
         border: 1px solid #f0f0f0;
-        background: white;
+        background-color: var(--soj-bg-surface);
         min-width: 120px;
 
         &:hover {

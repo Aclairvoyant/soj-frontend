@@ -4,8 +4,8 @@
 /* eslint-disable */
 export type PermissionCheckRequest = {
     action?: string;
-    resourceId?: number;
+    resourceId?: number | string;
     resourceType?: string;
-    userId?: number;
+    userId?: number | string;
 };
 

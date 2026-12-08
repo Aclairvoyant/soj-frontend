@@ -3,7 +3,7 @@
     <div class="page-header">
       <div class="header-content">
         <h2>
-          <SendOutlined />
+          <IconSend />
           发送管理消息
         </h2>
         <p>基于新消息系统的统一管理平台</p>
@@ -17,14 +17,14 @@
           :model="form"
           :rules="rules"
           layout="vertical"
-          @submit="handleSubmit"
+          @submit-success="handleSubmit"
         >
           <!-- 消息类型 -->
           <a-form-item label="消息类型" field="messageType">
             <a-select
               v-model="form.messageType"
               placeholder="请选择消息类型"
-              @change="handleTypeChange"
+              @change="value => handleTypeChange(String(value))"
             >
               <a-optgroup label="系统消息">
                 <a-option value="SYSTEM_ANNOUNCEMENT">系统公告</a-option>
@@ -138,13 +138,13 @@
               v-model="form.contestId"
               placeholder="请选择比赛"
               :loading="contestsLoading"
-              show-search
-              :filter-option="filterContest"
+              allow-search
             >
               <a-option
                 v-for="contest in contests"
                 :key="contest.id"
                 :value="contest.id"
+                :label="`${contest.title} (ID: ${contest.id})`"
               >
                 {{ contest.title }} (ID: {{ contest.id }})
               </a-option>
@@ -191,7 +191,7 @@
                 :loading="sending"
                 size="large"
               >
-                <SendOutlined />
+                <IconSend />
                 发送消息
               </a-button>
               <a-button @click="handleReset" size="large">重置</a-button>
@@ -206,17 +206,18 @@
     <a-card title="发送统计" class="stats-card">
       <a-row :gutter="16">
         <a-col :span="6">
-          <a-statistic title="今日已发送" :value="stats.todaySent" />
+          <a-statistic v-if="stats" title="今日投递数" :value="stats.todaySent" />
+          <span v-else>暂无投递统计</span>
         </a-col>
         <a-col :span="6">
-          <a-statistic title="本周已发送" :value="stats.weekSent" />
+          <a-statistic v-if="stats" title="本周投递数" :value="stats.weekSent" />
         </a-col>
         <a-col :span="6">
-          <a-statistic title="总发送量" :value="stats.totalSent" />
+          <a-statistic v-if="stats" title="总投递数" :value="stats.totalSent" />
         </a-col>
         <a-col :span="6">
           <a-button @click="refreshStats">
-            <ReloadOutlined />
+            <IconRefresh />
             刷新统计
           </a-button>
         </a-col>
@@ -228,7 +229,7 @@
       v-model:visible="previewVisible"
       title="消息预览"
       width="600px"
-      :footer="null"
+      :footer="false"
     >
       <div class="message-preview">
         <div class="preview-header">
@@ -258,7 +259,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue';
 import { Message } from '@arco-design/web-vue';
-import { SendOutlined, ReloadOutlined } from '@ant-design/icons-vue';
+import { IconSend, IconRefresh } from '@arco-design/web-vue/es/icon';
 import { MessageAPI } from '@/services/api/MessageAPI';
 import { MessageType, MessagePriority, MANUAL_MESSAGE_TYPES } from '@/types/message';
 import {ContestQueryRequest, Service} from "../../../generated";
@@ -273,8 +274,8 @@ const form = reactive({
   content: '',
   priority: '2',
   sendTarget: 'broadcast',
-  recipientIds: [] as number[],
-  contestId: undefined as number | undefined,
+  recipientIds: [] as string[],
+  contestId: undefined as number | string | undefined,
   extraData: ''
 });
 
@@ -285,12 +286,8 @@ const contestsLoading = ref(false);
 const userIdsInput = ref('');
 
 // 比赛列表和统计
-const contests = ref<Array<{ id: number; title: string }>>([]);
-const stats = reactive({
-  todaySent: 0,
-  weekSent: 0,
-  totalSent: 0
-});
+const contests = ref<Array<{ id: number | string; title: string }>>([]);
+const stats = ref<{ todaySent: number; weekSent: number; totalSent: number }>();
 
 // 表单验证规则
 const rules = {
@@ -310,21 +307,21 @@ const rules = {
   ],
   recipientIds: [
     {
-      validator: (_rule: any, value: number[]) => {
-        if (form.sendTarget === 'specific' && (!value || value.length === 0)) {
-          return Promise.reject('请输入目标用户ID');
+      validator: (value: unknown, callback: (error?:string)=>void) => {
+        if (form.sendTarget === 'specific' && (!Array.isArray(value) || value.length === 0)) {
+          return callback('请输入目标用户ID');
         }
-        return Promise.resolve();
+        callback();
       }
     }
   ],
   contestId: [
     {
-      validator: (_rule: any, value: number) => {
+      validator: (value: unknown, callback: (error?:string)=>void) => {
         if (form.sendTarget === 'contest' && !value) {
-          return Promise.reject('请选择目标比赛');
+          return callback('请选择目标比赛');
         }
-        return Promise.resolve();
+        callback();
       }
     }
   ]
@@ -468,15 +465,10 @@ const parseUserIds = () => {
 
   const ids = userIdsInput.value
     .split(',')
-    .map(id => parseInt(id.trim()))
-    .filter(id => !isNaN(id) && id > 0);
+    .map(id => id.trim())
+    .filter(id => /^[1-9]\d*$/.test(id));
 
   form.recipientIds = [...new Set(ids)]; // 去重
-};
-
-// 比赛筛选
-const filterContest = (input: string, option: any) => {
-  return option.children.toLowerCase().includes(input.toLowerCase());
 };
 
 // 获取优先级文本
@@ -596,12 +588,12 @@ const handleSubmit = async (values: any) => {
         throw new Error('未知的发送目标');
     }
 
-    if (response && (response.code === 0 || response.code === 200)) {
+    if (response?.code === 200 && response.data === true) {
       Message.success('消息发送成功！');
       handleReset();
       await refreshStats();
     } else {
-      throw new Error(response?.message || '发送失败');
+      throw new Error(response?.code === 200 ? '消息未送达，请检查接收范围后重试' : response?.message || '发送失败');
     }
 
   } catch (error: any) {
@@ -641,11 +633,13 @@ const handlePreview = () => {
 const refreshStats = async () => {
   try {
     const response = await MessageAPI.getAdminStatistics(30);
-    console.log('获取统计:', response);
-    if (response && (response.code === 0 || response.code === 200)) {
-      Object.assign(stats, response.data || {});
-    }
+    const data = response?.data;
+    if (response?.code !== 200 || !data || !['todaySent', 'weekSent', 'totalSent'].every(
+      key => data[key] != null && Number.isFinite(Number(data[key]))
+    )) throw new Error('统计数据不可用');
+    stats.value = { todaySent: Number(data.todaySent), weekSent: Number(data.weekSent), totalSent: Number(data.totalSent) };
   } catch (error) {
+    stats.value = undefined;
     console.error('获取统计失败:', error);
   }
 };
@@ -661,11 +655,11 @@ onMounted(async () => {
 <style scoped lang="less">
 .admin-message-send-optimized {
   padding: 24px;
-  background: #f5f5f5;
+  background-color: var(--soj-bg-page);
   min-height: 100vh;
 
   .page-header {
-    background: white;
+    background-color: var(--soj-bg-surface);
     border-radius: 8px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     margin-bottom: 24px;
@@ -694,7 +688,7 @@ onMounted(async () => {
 
   .send-form-container,
   .stats-card {
-    background: white;
+    background-color: var(--soj-bg-surface);
     border-radius: 8px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     margin-bottom: 24px;

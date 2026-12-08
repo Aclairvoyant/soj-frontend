@@ -1,66 +1,99 @@
 <template>
   <div class="workplace-container">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <div class="header-content">
-        <div class="title-section">
-          <a-typography-title :heading="2" class="page-title">
+    <div class="page-container">
+      <!-- Header -->
+      <header class="page-header">
+        <div class="header-left">
+          <h1 class="page-title">
             <icon-dashboard class="title-icon" />
-            个人数据总览
-          </a-typography-title>
-          <a-typography-text class="subtitle">欢迎回来！这里是你的学习数据概览</a-typography-text>
+            <span>个人数据总览</span>
+          </h1>
+          <p class="page-subtitle">实时追踪你的刷题进度、提交统计与竞赛积分变化</p>
         </div>
         <div class="header-actions">
-          <a-button type="primary" size="large" class="refresh-btn">
-            <template #icon>
-              <icon-refresh />
-            </template>
+          <a-button @click="router.push('/questions')">
+            <template #icon><icon-code /></template>
+            去刷题
+          </a-button>
+          <a-button type="primary" :loading="refreshing" @click="handleRefresh">
+            <template #icon><icon-refresh /></template>
             刷新数据
           </a-button>
         </div>
-      </div>
-    </div>
+      </header>
 
-    <!-- 主要内容区域 -->
-    <div class="main-content">
-      <a-grid :cols="24" :col-gap="24" :row-gap="24">
-        <!-- 用户信息和数据面板 -->
-        <a-grid-item :span="{ xs: 24, sm: 24, md: 24, lg: 12, xl: 12, xxl: 12 }">
-          <div class="left-panel">
-            <Banner/>
-            <aboutView />
-            <div class="data-panel-wrapper">
-              
-              <DataPanel />
-            </div>
-          </div>
-        </a-grid-item>
-
-        <!-- 右侧面板 -->
-        <a-grid-item :span="{ xs: 24, sm: 24, md: 24, lg: 12, xl: 12, xxl: 12 }">
-          <div class="right-panel">
-            <PopularContent />
-            <CategoriesPercent />
-          </div>
-        </a-grid-item>
-      </a-grid>
-      
-      <!-- 积分模块 - 全宽显示 -->
-      <div class="points-section">
-        <PointsModule />
+      <!-- Welcome Strip + KPI Row -->
+      <div class="top-stack">
+        <Banner ref="bannerRef" />
+        <DataPanel ref="dataPanelRef" />
       </div>
+
+      <!-- Main Analytics Grid -->
+      <a-row :gutter="[20, 20]" class="main-grid">
+        <a-col :xs="24" :lg="8">
+          <AboutView />
+        </a-col>
+
+        <a-col :xs="24" :lg="16">
+          <div class="right-stack">
+            <PopularContent ref="popularRef" />
+            <CategoriesPercent ref="categoriesRef" />
+          </div>
+        </a-col>
+      </a-row>
+
+      <!-- Full-Width Rating & Points Analytics -->
+      <section class="points-section">
+        <PointsModule ref="pointsRef" />
+      </section>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+import { Message } from "@arco-design/web-vue";
+import { IconCode, IconDashboard, IconRefresh } from "@arco-design/web-vue/es/icon";
+import { useUserStore } from "@/stores";
+import { Service } from "../../../generated";
 import Banner from "./components/bannerWorkPlace.vue";
 import DataPanel from "./components/data-panel.vue";
 import PopularContent from "./components/popular-content.vue";
 import CategoriesPercent from "./components/categories-percent.vue";
-import AboutView from "@/views/workplace/components/aboutView.vue";
-import ContentChart from "@/views/workplace/components/content-chart.vue";
+import AboutView from "./components/aboutView.vue";
 import PointsModule from "./components/points-module.vue";
+
+const router = useRouter();
+const userStore = useUserStore();
+const refreshing = ref(false);
+
+const bannerRef = ref<{ refresh?: () => Promise<void> }>();
+const dataPanelRef = ref<{ refresh: () => Promise<void> }>();
+const popularRef = ref<{ refresh: () => Promise<void> }>();
+const categoriesRef = ref<{ refresh: () => Promise<void> }>();
+const pointsRef = ref<{ refresh: () => Promise<void> }>();
+
+const handleRefresh = async () => {
+  if (refreshing.value) return;
+  refreshing.value = true;
+  try {
+    const login = await Service.getLoginUserUsingGet();
+    if (login.code !== 200 || !login.data?.id) throw new Error("无法刷新当前用户");
+    await userStore.getLoginUser(login);
+    await Promise.all([
+      dataPanelRef.value!.refresh(),
+      popularRef.value!.refresh(),
+      categoriesRef.value!.refresh(),
+      pointsRef.value!.refresh(),
+    ]);
+    Message.success("工作台数据已刷新");
+  } catch {
+    Message.error("部分数据刷新失败，请重试");
+  } finally {
+    refreshing.value = false;
+  }
+};
 </script>
 
 <script lang="ts">
@@ -69,121 +102,82 @@ export default {
 };
 </script>
 
-<style scoped>
+<style lang="less" scoped>
 .workplace-container {
-  padding: 24px;
-  min-height: 100vh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  min-height: calc(100vh - var(--soj-header-height));
+  background: var(--soj-bg-page);
+  padding: 20px 24px 40px;
+}
+
+.page-container {
+  max-width: var(--soj-content-max-width);
+  margin: 0 auto;
 }
 
 .page-header {
-  background: #fff;
-  padding: 32px;
-  border-radius: 20px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  margin-bottom: 24px;
-}
-
-.header-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.title-section {
-  display: flex;
-  flex-direction: column;
+  gap: 16px;
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
 }
 
 .page-title {
-  margin: 0 !important;
-  color: #1d2129;
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--soj-ink-primary);
   display: flex;
   align-items: center;
+  gap: 8px;
+
+  .title-icon {
+    color: var(--soj-accent);
+  }
 }
 
-.title-icon {
-  margin-right: 12px;
-  color: #165dff;
-  font-size: 24px;
-}
-
-.subtitle {
-  margin-top: 8px;
-  color: #86909c;
-  font-size: 14px;
+.page-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--soj-ink-secondary);
 }
 
 .header-actions {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-.refresh-btn {
-  background: linear-gradient(135deg, #165dff 0%, #0e42d2 100%);
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(22, 93, 255, 0.3);
-}
-
-.refresh-btn:hover {
-  background: linear-gradient(135deg, #0e42d2 0%, #0a2f9e 100%);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.4);
-}
-
-.main-content {
-  margin-bottom: 24px;
-}
-
-.left-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.data-panel-wrapper {
+.top-stack {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  margin-bottom: 20px;
 }
 
-.right-panel {
+.right-stack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
 .points-section {
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
   .workplace-container {
-    padding: 16px;
+    padding: 16px 12px 28px;
   }
-  
+
   .page-header {
-    padding: 24px;
-  }
-  
-  .header-content {
     flex-direction: column;
-    gap: 16px;
     align-items: flex-start;
-  }
-  
-  .header-actions {
-    width: 100%;
-    justify-content: center;
-  }
-  
-  .left-panel,
-  .right-panel {
-    gap: 16px;
   }
 }
 </style>

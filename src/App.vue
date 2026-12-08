@@ -11,118 +11,128 @@
   </div>
 </template>
 
-<style>
-#app {
-}
-</style>
-
-<style lang="less">
-@import './theme/index.less';
-</style>
-
 <script setup lang="ts">
+import { onUnmounted, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import BasicLayout from "@/layouts/BasicLayout.vue";
 import NotificationToast from "@/components/NotificationToast.vue";
-import {onMounted, onUnmounted, ref} from "vue";
-import {useRoute} from "vue-router";
-import {useStore} from "vuex";
-import { messageWebSocket, EnhancedMessageWebSocket } from '@/services/websocket/EnhancedWebSocketManager';
+import { useUserStore, useMessageStore } from "@/stores";
+import {
+  messageWebSocket,
+  EnhancedMessageWebSocket,
+} from "@/services/websocket/EnhancedWebSocketManager";
 
 const route = useRoute();
-const store = useStore();
-const notificationRef = ref();
+const userStore = useUserStore();
+const messageStore = useMessageStore();
+const notificationRef = ref<InstanceType<typeof NotificationToast> | null>(null);
 
-const doInit = async () => {
-  console.log("欢迎来到SOJ");
-  
-  // 初始化WebSocket连接
-  await initWebSocket();
+let listenersAttached = false;
+
+const handleNewMessage = (messageData: any) => {
+  if (notificationRef.value) {
+    notificationRef.value.handleWebSocketMessage({
+      type: "message",
+      data: messageData,
+    });
+  }
+  if (messageData) {
+    messageStore.addIncomingMessage(messageData);
+  }
+  messageStore.loadUnreadCounts();
 };
 
-// 初始化WebSocket连接
-const initWebSocket = async () => {
-  const user = store.state.user?.loginUser;
-  if (user && user.id && user.userName !== '未登录') {
-    try {
-      // 请求桌面通知权限
-      await EnhancedMessageWebSocket.requestNotificationPermission();
-      
-      // 监听新消息事件
-      messageWebSocket.on('newMessage', (messageData) => {
-        // 通过通知组件显示新消息
-        if (notificationRef.value) {
-          notificationRef.value.handleWebSocketMessage({
-            type: 'message',
-            data: messageData
-          });
-        }
-        
-        // 更新未读消息数量
-        store.dispatch('message/loadUnreadCounts');
-      });
-      
-      // 监听连接状态
-      messageWebSocket.on('connected', () => {
-        console.log('WebSocket连接成功');
-      });
-      
-      messageWebSocket.on('disconnected', () => {
-        console.log('WebSocket连接断开');
-      });
-      
-      messageWebSocket.on('error', (error) => {
-        console.error('WebSocket连接错误:', error);
-      });
-      
-      messageWebSocket.on('systemBroadcast', (data) => {
-        // 处理系统广播
-        if (notificationRef.value) {
-          notificationRef.value.handleWebSocketMessage({
-            type: 'systemBroadcast',
-            data: data
-          });
-        }
-      });
-      
-      messageWebSocket.on('contestUpdate', (data) => {
-        // 处理比赛更新
-        console.log('比赛更新:', data);
-      });
-      
-      // 建立连接
-      messageWebSocket.connectGeneral(user.id);
-      
-    } catch (error) {
-      console.error('Failed to initialize WebSocket:', error);
-    }
+const handleConnected = () => {
+  messageStore.setWsConnected(true);
+  messageStore.setWsReconnecting(false);
+};
+
+const handleDisconnected = () => {
+  messageStore.setWsConnected(false);
+};
+
+const handleConnectionError = () => {
+  messageStore.setWsReconnecting(true);
+};
+
+const handleReconnectFailed = () => {
+  messageStore.setWsReconnecting(false);
+};
+
+const handleSystemBroadcast = (data: any) => {
+  if (notificationRef.value) {
+    notificationRef.value.handleWebSocketMessage({
+      type: "systemBroadcast",
+      data,
+    });
   }
 };
 
-onMounted(() => {
-  doInit();
-});
+const handleContestUpdate = (data: any) => {
+  console.log("比赛更新:", data);
+};
 
-// 组件卸载时断开WebSocket连接
+const attachWsListeners = () => {
+  if (listenersAttached) return;
+  listenersAttached = true;
+  messageWebSocket.on("newMessage", handleNewMessage);
+  messageWebSocket.on("connected", handleConnected);
+  messageWebSocket.on("disconnected", handleDisconnected);
+  messageWebSocket.on("connectionError", handleConnectionError);
+  messageWebSocket.on("reconnectFailed", handleReconnectFailed);
+  messageWebSocket.on("systemBroadcast", handleSystemBroadcast);
+  messageWebSocket.on("contestUpdate", handleContestUpdate);
+};
+
+const detachWsListeners = () => {
+  if (!listenersAttached) return;
+  listenersAttached = false;
+  messageWebSocket.off("newMessage", handleNewMessage);
+  messageWebSocket.off("connected", handleConnected);
+  messageWebSocket.off("disconnected", handleDisconnected);
+  messageWebSocket.off("connectionError", handleConnectionError);
+  messageWebSocket.off("reconnectFailed", handleReconnectFailed);
+  messageWebSocket.off("systemBroadcast", handleSystemBroadcast);
+  messageWebSocket.off("contestUpdate", handleContestUpdate);
+};
+
+const connectWebSocket = async (userId: number | string) => {
+  try {
+    attachWsListeners();
+    messageWebSocket.connectGeneral(userId);
+    void EnhancedMessageWebSocket.requestNotificationPermission().catch(() => {});
+    await messageStore.loadUnreadCounts();
+  } catch (error) {
+    console.error("Failed to initialize WebSocket:", error);
+  }
+};
+
+const disconnectWebSocket = () => {
+  detachWsListeners();
+  messageWebSocket.disconnect();
+  messageStore.resetState();
+};
+
+watch(
+  () => [userStore.isLoggedIn, userStore.loginUser.id] as const,
+  ([loggedIn, userId]) => {
+    if (loggedIn && userId !== undefined && userId !== null) {
+      connectWebSocket(userId);
+    } else {
+      disconnectWebSocket();
+    }
+  },
+  { immediate: true }
+);
+
 onUnmounted(() => {
+  detachWsListeners();
   messageWebSocket.disconnect();
 });
-
-const debounce = (callback: (...args: any[]) => void, delay: number) => {
-  let tid: any;
-  return function (...args: any[]) {
-    const ctx = self;
-    tid && clearTimeout(tid);
-    tid = setTimeout(() => {
-      callback.apply(ctx, args);
-    }, delay);
-  };
-};
-
-const _ = (window as any).ResizeObserver;
-(window as any).ResizeObserver = class ResizeObserver extends _ {
-  constructor(callback: (...args: any[]) => void) {
-    callback = debounce(callback, 20);
-    super(callback);
-  }
-};
 </script>
+
+<style scoped>
+#app {
+  min-height: 100vh;
+}
+</style>

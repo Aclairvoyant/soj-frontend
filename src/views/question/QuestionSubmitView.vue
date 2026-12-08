@@ -1,107 +1,75 @@
 <template>
-  <div class="question-submit-view">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <div class="header-content">
-        <div class="title-section">
-          <a-typography-title :heading="2" class="page-title">
-            <icon-history class="title-icon" />
-            提交记录
-          </a-typography-title>
-          <a-typography-text class="subtitle">查看和管理你的题目提交历史</a-typography-text>
+  <div class="soj-page">
+    <div class="soj-container">
+      <!-- Header -->
+      <div class="page-header">
+        <div class="header-main">
+          <div class="title-row">
+            <h1 class="page-title">提交记录</h1>
+            <span class="total-badge tabular-nums">共 {{ total }} 条</span>
+          </div>
+          <p class="page-subtitle">实时查看全站与个人代码评测状态、耗时与内存指标</p>
         </div>
-        <div class="header-stats">
-          <div class="stat-item">
-            <div class="stat-number">{{ total }}</div>
-            <div class="stat-label">总提交数</div>
+
+        <div class="header-metrics">
+          <div class="metric-chip tabular-nums">
+            <span class="chip-label">本页通过</span>
+            <span class="chip-value ac">{{ pageAcceptedCount }} / {{ dataList.length }}</span>
           </div>
-          <div class="stat-item">
-            <div class="stat-number">{{ acceptedCount }}</div>
-            <div class="stat-label">通过数</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-number">{{ successRate }}%</div>
-            <div class="stat-label">通过率</div>
+          <div class="auto-refresh-toggle">
+            <a-switch v-model="autoRefresh" size="small" @change="togglePolling" />
+            <span class="toggle-label">自动刷新</span>
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- 搜索区域 -->
-    <div class="search-section">
-      <a-card class="search-card" :bordered="false">
-        <a-form :model="searchParams" layout="inline" class="search-form">
-          <a-form-item field="title" label="题目名称" class="search-item">
-            <a-input
-              v-model="searchParams.title"
-              placeholder="请输入题目名称"
-              size="large"
-              class="search-input"
-            >
-              <template #prefix>
-                <icon-search />
-              </template>
-            </a-input>
-          </a-form-item>
-          <a-form-item field="language" label="编程语言" class="search-item">
-            <a-select
-              v-model="searchParams.language"
-              placeholder="选择编程语言"
-              size="large"
-              class="language-select"
-              allow-clear
-            >
-              <a-option value="java">Java</a-option>
-              <a-option value="c">C</a-option>
-              <a-option value="cpp">C++</a-option>
-              <a-option value="go">Go</a-option>
-              <a-option value="python">Python</a-option>
-            </a-select>
-          </a-form-item>
-          <a-form-item class="search-actions">
-            <a-space>
-              <a-button
-                type="primary"
-                size="large"
-                @click="doSubmit"
-                class="search-btn"
-              >
-                <template #icon>
-                  <icon-search />
-                </template>
-                搜索
-              </a-button>
-              <a-button
-                size="large"
-                @click="resetSearch"
-                class="reset-btn"
-              >
-                <template #icon>
-                  <icon-refresh />
-                </template>
-                重置
-              </a-button>
-            </a-space>
-          </a-form-item>
-        </a-form>
-      </a-card>
-    </div>
+      <!-- Filter + Table Unified Surface -->
+      <a-alert v-if="submissionLinkError" type="warning">{{ submissionLinkError }}</a-alert>
+      <div class="soj-surface table-shell">
+        <div class="filter-toolbar">
+          <a-input
+            v-model="searchParams.title"
+            placeholder="搜索题目名称..."
+            allow-clear
+            class="search-input"
+            @press-enter="doSubmit"
+            @clear="doSubmit"
+          >
+            <template #prefix><icon-search /></template>
+          </a-input>
 
-    <!-- 提交记录表格 -->
-    <div class="table-section">
-      <a-card class="table-card" :bordered="false">
-        <template #title>
-          <div class="card-title">
-            <icon-list class="card-icon" />
-            <span>提交记录</span>
-            <a-tag color="blue" class="count-tag">{{ dataList.length }} 条记录</a-tag>
+          <a-select
+            v-model="searchParams.language"
+            placeholder="全部语言"
+            allow-clear
+            class="lang-select"
+            @change="doSubmit"
+          >
+            <a-option value="java">Java</a-option>
+            <a-option value="cpp">C++</a-option>
+            <a-option value="c">C</a-option>
+            <a-option value="python">Python</a-option>
+            <a-option value="go">Go</a-option>
+          </a-select>
+
+          <div class="toolbar-actions">
+            <a-button type="primary" @click="doSubmit">
+              <template #icon><icon-search /></template>
+              搜索
+            </a-button>
+            <a-button @click="resetSearch">
+              <template #icon><icon-refresh /></template>
+              重置
+            </a-button>
           </div>
-        </template>
+        </div>
 
         <a-table
-          :ref="tableRef"
           :columns="columns"
           :data="dataList"
+          :loading="loading"
+          :bordered="false"
+          :scroll="{ x: 960 }"
           :pagination="{
             showTotal: true,
             pageSize: searchParams.pageSize,
@@ -111,642 +79,513 @@
             showPageSize: true,
           }"
           @page-change="onPageChange"
-          @pageSizeChange="onPageSizeChange"
-          class="submit-table"
-          :row-class="getRowClass"
-          :loading="loading"
+          @page-size-change="onPageSizeChange"
         >
-          <!-- 提交号 -->
+          <!-- #ID -->
           <template #id="{ record }">
-            <div class="submit-id">
-              <span class="id-number">#{{ record.id }}</span>
-            </div>
+            <span class="id-cell font-mono tabular-nums">#{{ record.id }}</span>
           </template>
 
-          <!-- 编程语言 -->
-          <template #language="{ record }">
-            <div class="language-info">
-              <a-tag :color="getLanguageColor(record.language)" class="language-tag">
-                {{ record.language }}
-              </a-tag>
-            </div>
-          </template>
-
-          <!-- 判题信息 -->
-          <template #judgeInfo="{ record }">
-            <a-tag
-              :color="getMessageStyleColor(record.judgeInfo.message)"
-              class="judge-tag"
-            >
-              {{ getJudgeMessage(record.judgeInfo.message) }}
-            </a-tag>
-          </template>
-
-          <!-- 判题状态 -->
-          <template #status="{ record }">
-            <div class="status-info">
-              <a-tag
-                v-if="record.status === 1"
-                loading
-                class="status-tag loading"
-              >
-                判题中
-              </a-tag>
-              <a-tag
-                v-else
-                :color="record.status === 2 ? '#00b42a' : '#f53f3f'"
-                class="status-tag"
-              >
-                {{ record.status === 2 ? "判题成功" : "判题失败" }}
-              </a-tag>
-            </div>
-          </template>
-
-          <!-- 题目名称 -->
+          <!-- Problem Title -->
           <template #questionTitle="{ record }">
-            <a
-              @click="toQuestionPage(record.questionVO)"
+            <button
+              v-if="record.questionVO?.id"
+              type="button"
               class="question-link"
+              @click="toQuestionPage(record.questionVO)"
             >
-              {{ record.questionVO.title }}
-            </a>
+              {{ record.questionVO?.title || `题目 #${record.questionId}` }}
+            </button>
+            <span v-else class="muted-text">
+              {{ record.questionVO?.title || `题目 #${record.questionId || "-"}` }}
+            </span>
           </template>
 
-          <!-- 提交者 -->
+          <!-- Verdict -->
+          <template #judgeInfo="{ record }">
+            <span
+              class="soj-verdict-pill"
+              :class="getVerdictMeta(record).className"
+            >
+              {{ getVerdictMeta(record).label }}
+            </span>
+          </template>
+
+          <!-- Status -->
+          <template #status="{ record }">
+            <span
+              class="status-pill"
+              :class="getStatusMeta(record.status).className"
+            >
+              {{ getStatusMeta(record.status).label }}
+            </span>
+          </template>
+
+          <!-- Language -->
+          <template #language="{ record }">
+            <span class="lang-chip font-mono">
+              {{ formatLanguage(record.language) }}
+            </span>
+          </template>
+
+          <!-- Execution Time -->
+          <template #time="{ record }">
+            <span class="metric-cell font-mono tabular-nums">
+              {{ formatTime(record.judgeInfo?.time) }}
+            </span>
+          </template>
+
+          <!-- Memory -->
+          <template #memory="{ record }">
+            <span class="metric-cell font-mono tabular-nums">
+              {{ formatMemory(record.judgeInfo?.memory) }}
+            </span>
+          </template>
+
+          <!-- User -->
           <template #user="{ record }">
-            <div class="user-info">
-              <a-avatar :size="24" class="user-avatar">
-                <icon-user />
-              </a-avatar>
-              <span class="user-name">{{ record.userId }}</span>
-            </div>
+            <span class="user-cell">
+              {{ record.userVO?.userName || `用户 #${record.userId ?? "-"}` }}
+            </span>
           </template>
 
-          <!-- 提交时间 -->
+          <!-- Submit Time -->
           <template #createTime="{ record }">
-            <div class="create-time">
-              {{ moment(record.createTime).format("YYYY-MM-DD HH:mm:ss") }}
-            </div>
+            <span class="time-cell tabular-nums">
+              {{ record.createTime ? dayjs(record.createTime).format("YYYY-MM-DD HH:mm:ss") : "-" }}
+            </span>
+          </template>
+
+          <!-- Preview Action -->
+          <template #optional="{ record }">
+            <a-button
+              type="text"
+              size="mini"
+              @click="openPreview(record)"
+            >
+              详情
+            </a-button>
           </template>
         </a-table>
-      </a-card>
+      </div>
     </div>
+
+    <!-- Submission Detail Modal -->
+    <a-modal
+      v-model:visible="previewVisible"
+      title="提交详情"
+      :width="680"
+      :footer="false"
+      unmount-on-close
+    >
+      <RecordDetail
+        v-if="selectedRecord"
+        :record-content="selectedRecord"
+        :close-record="() => (previewVisible = false)"
+      />
+    </a-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import {onMounted, onUnmounted, ref, watchEffect, computed} from "vue";
-
-import message from "@arco-design/web-vue/es/message";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import moment from "moment";
+import message from "@arco-design/web-vue/es/message";
+import { IconRefresh, IconSearch } from "@arco-design/web-vue/es/icon";
+import dayjs from "@/utils/dayjs";
+import RecordDetail from "@/components/RecordDetail.vue";
+import { useSubmissionLink } from "@/hooks/useSubmissionLink";
 import {
-  Question, Service
+  Service,
+  type QuestionSubmitVO,
+  type QuestionVO,
 } from "../../../generated";
 
-const tableRef = ref();
-
-const dataList = ref<any[]>([]);
+const router = useRouter();
+const dataList = ref<QuestionSubmitVO[]>([]);
 const total = ref(0);
-const refreshInterval = 10000; // 10秒
-let intervalId: number;
+const loading = ref(false);
+const autoRefresh = ref(true);
+const previewVisible = ref(false);
+const selectedRecord = ref<QuestionSubmitVO | null>(null);
+
+let intervalId: ReturnType<typeof setInterval> | null = null;
+const refreshIntervalMs = 10000;
 
 const searchParams = ref({
   title: "",
   language: "",
-  pageSize: 20 ,
+  pageSize: 20,
   current: 1,
 });
 
-type Style = {
-  text: string;
-  color: string;
-};
-
-const messageList: { [key: string]: Style } = {
-  // 执行结果
-  "Accepted": {text: "成功", color: "#4CAF50"}, // 绿色
-  "Wrong Answer": {text: "答案错误", color: "#f44336"}, // 红色
-  "Runtime Error": {text: "运行时错误", color: "#FF9800"}, // 橙色
-  "Time Limit Exceeded": {text: "超时", color: "#3F51B5"}, // 深蓝色
-  "Memory Limit Exceeded": {text: "超内存", color: "#9C27B0"}, // 紫色
-  "Output Limit Exceeded": {text: "输出超限", color: "#00BCD4"}, // 青色
-  "Compile Error": {text: "编译错误", color: "#E91E63"}, // 粉红色
-  "System Error": {text: "系统错误", color: "#9E9E9E"}, // 灰色
-  "Unknown Error": {text: "未知错误", color: "#607D8B"}, // 蓝灰色
-  "Pending": {text: "等待中", color: "#FFEB3B"}, // 黄色
-  "Dangerous Operation": {text: "危险操作", color: "#673AB7"} // 深紫色
-}
-
-const getMessageStyleColor = (message: string): string => {
-  // 检查 message 是否存在于 messageList 中
-  if (message in messageList) {
-    return messageList[message].color;
-  } else {
-    return "#9E9E9E";
-  }
-};
-
-const loading = ref(false);
-
-const loadData = async () => {
-  loading.value = true;
-  try {
-    const res = await Service.listQuestionSubmitByPageUsingPost(
-      {
-        ...searchParams.value,
-        sortField: "createTime",
-        sortOrder: "descend",
-      }
-    );
-    if (res.code === 200) {
-      dataList.value = res.data.records;
-      total.value = res.data.total;
-      console.log(dataList.value)
-    } else {
-      message.error("加载失败，" + res.message);
-    }
-  } catch (error) {
-    message.error("加载失败，请稍后重试");
-  } finally {
-    loading.value = false;
-  }
-};
-
-/**
- * 监听 searchParams 变量，改变时触发页面的重新加载
- */
-watchEffect(() => {
-  loadData();
-});
-
-onMounted(() => {
-  loadData(); // 首次挂载时加载数据
-
-  // 设置定时器，定期刷新数据
-  intervalId = setInterval(() => {
-    loadData();
-  }, refreshInterval) as unknown as number;
-});
-
-onUnmounted(() => {
-  // 组件销毁时清除定时器
-  clearInterval(intervalId);
-});
-
-
-
 const columns = [
-  {
-    title: "提交号",
-    dataIndex: "id",
-  },
-  {
-    title: "编程语言",
-    dataIndex: "language",
-  },
-  {
-    title: "判题信息",
-    slotName: "judgeInfo",
-  },
-  {
-    title: "判题状态",
-    slotName: "status",
-  },
-  {
-    title: "题目名称",
-    slotName: "questionTitle",
-  },
-  {
-    title: "提交者",
-    slotName: "user",
-  },
-  {
-    title: "提交时间",
-    slotName: "createTime",
-  },
+  { title: "提交号", slotName: "id", width: 96 },
+  { title: "题目", slotName: "questionTitle", minWidth: 180 },
+  { title: "评测结果", slotName: "judgeInfo", width: 140 },
+  { title: "判题状态", slotName: "status", width: 100 },
+  { title: "语言", slotName: "language", width: 88 },
+  { title: "耗时", slotName: "time", width: 92 },
+  { title: "内存", slotName: "memory", width: 96 },
+  { title: "提交者", slotName: "user", width: 118 },
+  { title: "提交时间", slotName: "createTime", width: 162 },
+  { title: "操作", slotName: "optional", width: 70, align: "right" as const },
 ];
 
-const onPageChange = (page: number) => {
-  searchParams.value = {
-    ...searchParams.value,
-    current: page,
-  };
-};
-
-/**
- * 分页大小
- * @param size
- */
-const onPageSizeChange = (size: number) => {
-  searchParams.value = {
-    ...searchParams.value,
-    pageSize: size,
-  };
-};
-
-const router = useRouter();
-
-/**
- * 跳转到做题页面
- * @param question
- */
-const toQuestionPage = (question: Question) => {
-  router.push({
-    path: `/view/question/${question.id}`,
-  });
-};
-
-/**
- * 确认搜索，重新加载数据
- */
-const doSubmit = () => {
-  // 这里需要重置搜索页号
-  searchParams.value = {
-    ...searchParams.value,
-    current: 1,
-  };
-};
-
-// 计算通过的提交数
-const acceptedCount = computed(() => {
-  return dataList.value.filter(item =>
-    item.judgeInfo?.message === 'Accepted'
+const pageAcceptedCount = computed(() => {
+  return dataList.value.filter(
+    (item) => item.judgeInfo?.message === "Accepted"
   ).length;
 });
 
-// 计算通过率
-const successRate = computed(() => {
-  if (total.value === 0) return 0;
-  return Math.round((acceptedCount.value / total.value) * 100);
-});
-
-// 获取编程语言颜色
-const getLanguageColor = (language: string): string => {
-  const languageColors: { [key: string]: string } = {
-    'java': '#b07219',
-    'c': '#555555',
-    'cpp': '#f34b7d',
-    'go': '#00add8',
-    'python': '#3572a5'
-  };
-  return languageColors[language] || '#9E9E9E';
-};
-
-// 获取判题消息的中文显示
-const getJudgeMessage = (message: string): string => {
-  const messageMap: { [key: string]: string } = {
-    'Accepted': '通过',
-    'Wrong Answer': '答案错误',
-    'Runtime Error': '运行时错误',
-    'Time Limit Exceeded': '超时',
-    'Memory Limit Exceeded': '超内存',
-    'Output Limit Exceeded': '输出超限',
-    'Compile Error': '编译错误',
-    'System Error': '系统错误',
-    'Unknown Error': '未知错误',
-    'Pending': '等待中',
-    'Dangerous Operation': '危险操作'
-  };
-  return messageMap[message] || message;
-};
-
-// 获取行样式类
-const getRowClass = (record: any) => {
-  if (record.judgeInfo?.message === 'Accepted') {
-    return 'success-row';
+const loadData = async (silent = false) => {
+  if (!silent) loading.value = true;
+  try {
+    const res = await Service.listQuestionSubmitByPageUsingPost({
+      questionTitle: searchParams.value.title.trim() || undefined,
+      language: searchParams.value.language || undefined,
+      pageSize: searchParams.value.pageSize,
+      current: searchParams.value.current,
+      sortField: "createTime",
+      sortOrder: "descend",
+    });
+    if (res.code === 200) {
+      dataList.value = res.data?.records ?? [];
+      total.value = Number(res.data?.total ?? 0);
+    } else if (!silent) {
+      message.error("加载失败：" + (res.message || ""));
+    }
+  } catch {
+    if (!silent) {
+      message.error("加载提交记录失败，请稍后重试");
+    }
+  } finally {
+    if (!silent) loading.value = false;
   }
-  return '';
+};
+
+const startPolling = () => {
+  stopPolling();
+  intervalId = setInterval(() => {
+    loadData(true);
+  }, refreshIntervalMs);
+};
+
+const stopPolling = () => {
+  if (intervalId) {
+    clearInterval(intervalId);
+    intervalId = null;
+  }
+};
+
+const togglePolling = () => {
+  if (autoRefresh.value) {
+    startPolling();
+  } else {
+    stopPolling();
+  }
+};
+
+const doSubmit = () => {
+  searchParams.value.current = 1;
+  loadData();
 };
 
 const resetSearch = () => {
   searchParams.value = {
-    title: '',
-    language: '',
+    title: "",
+    language: "",
     pageSize: 20,
     current: 1,
   };
+  loadData();
 };
+
+const onPageChange = (page: number) => {
+  searchParams.value.current = page;
+  loadData();
+};
+
+const onPageSizeChange = (size: number) => {
+  searchParams.value.pageSize = size;
+  searchParams.value.current = 1;
+  loadData();
+};
+
+const toQuestionPage = (question?: QuestionVO) => {
+  if (!question?.id) return;
+  router.push({ path: `/view/question/${question.id}` });
+};
+
+const openPreview = (record: QuestionSubmitVO) => {
+  selectedRecord.value = record;
+  previewVisible.value = true;
+};
+
+const submissionLinkError = useSubmissionLink<QuestionSubmitVO>(async (id, owner) => {
+  const res = await Service.listQuestionSubmitByPageUsingPost({ id, userId: owner, current: 1, pageSize: 1 });
+  return res.code === 200 ? res.data?.records?.find((row: QuestionSubmitVO) => String(row.id) === id) : undefined;
+}, openPreview, () => { previewVisible.value = false; selectedRecord.value = null; });
+
+const getStatusMeta = (status?: number) => {
+  if (status === 0) {
+    return { label: "等待判题", className: "soj-verdict-pending" };
+  }
+  if (status === 1) {
+    return { label: "判题中", className: "soj-verdict-ce" };
+  }
+  if (status === 2) {
+    return { label: "已完成", className: "soj-verdict-ac" };
+  }
+  if (status === 3) {
+    return { label: "判题失败", className: "soj-verdict-wa" };
+  }
+  return { label: "未知", className: "soj-verdict-pending" };
+};
+
+const getVerdictMeta = (record: QuestionSubmitVO) => {
+  const status = record.status;
+  const msg = String(record.judgeInfo?.message || "").trim();
+
+  if (status === 0 || msg === "Pending" || msg === "Waiting") {
+    return { label: "等待判题", className: "soj-verdict-pending" };
+  }
+  if (status === 1 || msg === "Running" || msg === "Judging") {
+    return { label: "判题中", className: "soj-verdict-ce" };
+  }
+  if (msg === "Accepted" || msg === "AC") {
+    return { label: "通过 (AC)", className: "soj-verdict-ac" };
+  }
+  if (msg === "Wrong Answer" || msg === "WA") {
+    return { label: "答案错误 (WA)", className: "soj-verdict-wa" };
+  }
+  if (msg === "Time Limit Exceeded" || msg === "TLE") {
+    return { label: "超时 (TLE)", className: "soj-verdict-tle" };
+  }
+  if (msg === "Memory Limit Exceeded" || msg === "MLE") {
+    return { label: "超内存 (MLE)", className: "soj-verdict-mle" };
+  }
+  if (msg === "Compile Error" || msg === "CE") {
+    return { label: "编译错误 (CE)", className: "soj-verdict-ce" };
+  }
+  if (msg === "Runtime Error" || msg === "RE") {
+    return { label: "运行错误 (RE)", className: "soj-verdict-re" };
+  }
+  if (msg === "Output Limit Exceeded") {
+    return { label: "输出超限 (OLE)", className: "soj-verdict-re" };
+  }
+  if (msg === "Dangerous Operation") {
+    return { label: "危险操作", className: "soj-verdict-wa" };
+  }
+  if (status === 3 || msg === "System Error") {
+    return { label: "系统错误", className: "soj-verdict-wa" };
+  }
+  return { label: msg || "待判定", className: "soj-verdict-pending" };
+};
+
+const formatLanguage = (lang?: string) => {
+  const map: Record<string, string> = {
+    java: "Java",
+    cpp: "C++",
+    c: "C",
+    python: "Python",
+    go: "Go",
+  };
+  return map[(lang || "").toLowerCase()] || lang || "-";
+};
+
+const formatTime = (t?: number | string) => {
+  if (t === undefined || t === null || t === "") return "-";
+  return `${t} ms`;
+};
+
+const formatMemory = (m?: number | string) => {
+  if (m === undefined || m === null || m === "") return "-";
+  return `${m} KB`;
+};
+
+onMounted(() => {
+  loadData();
+  if (autoRefresh.value) {
+    startPolling();
+  }
+});
+
+onUnmounted(() => {
+  stopPolling();
+});
 </script>
 
-<style scoped>
-.question-submit-view {
-  width: 100%;
-  margin: 0;
-  padding: 24px;
-  min-height: 100vh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  box-sizing: border-box;
-}
-
+<style lang="less" scoped>
 .page-header {
-  background: #fff;
-  padding: 32px;
-  border-radius: 20px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  margin-bottom: 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 18px;
 }
 
-.header-content {
+.title-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.title-section {
-  display: flex;
-  flex-direction: column;
+  gap: 10px;
 }
 
 .page-title {
-  margin: 0 !important;
-  color: #1d2129;
-  display: flex;
-  align-items: center;
-}
-
-.title-icon {
-  margin-right: 12px;
-  color: #165dff;
-  font-size: 24px;
-}
-
-.subtitle {
-  margin-top: 8px;
-  color: #86909c;
-  font-size: 14px;
-}
-
-.header-stats {
-  display: flex;
-  gap: 32px;
-}
-
-.stat-item {
-  text-align: center;
-  padding: 16px 24px;
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  border-radius: 12px;
-  border: 1px solid #e0f2fe;
-  min-width: 100px;
-}
-
-.stat-number {
-  font-size: 24px;
+  margin: 0;
+  font-size: 22px;
   font-weight: 700;
-  color: #165dff;
-  margin-bottom: 4px;
+  color: var(--soj-ink-primary);
+  letter-spacing: -0.02em;
 }
 
-.stat-label {
+.total-badge {
   font-size: 12px;
-  color: #86909c;
-  font-weight: 500;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: var(--soj-accent-soft);
+  color: var(--soj-accent);
 }
 
-.search-section {
-  margin-bottom: 24px;
+.page-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--soj-ink-muted);
 }
 
-.search-card {
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: none;
-}
-
-.search-form {
+.header-metrics {
   display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 14px;
 }
 
-.search-item {
-  margin-bottom: 0;
+.metric-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: var(--soj-radius-sm);
+  background-color: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  font-size: 13px;
+}
+
+.chip-label {
+  color: var(--soj-ink-muted);
+}
+
+.chip-value.ac {
+  font-weight: 700;
+  color: var(--soj-ac);
+}
+
+.auto-refresh-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--soj-ink-secondary);
+}
+
+.table-shell {
+  overflow: hidden;
+}
+
+.filter-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--soj-border);
 }
 
 .search-input {
   width: 240px;
-  border-radius: 8px;
 }
 
-.search-input :deep(.arco-input-prefix) {
-  color: #165dff;
+.lang-select {
+  width: 150px;
 }
 
-.language-select {
-  width: 160px;
-  border-radius: 8px;
-}
-
-.search-actions {
-  margin-bottom: 0;
-}
-
-.search-btn {
-  background: linear-gradient(135deg, #165dff 0%, #4080ff 100%);
-  border: none;
-  border-radius: 8px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-}
-
-.search-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.3);
-}
-
-.reset-btn {
-  background: #fff;
-  border: 1px solid #e5e6eb;
-  border-radius: 8px;
-  font-weight: 500;
-  transition: all 0.3s ease;
-}
-
-.reset-btn:hover {
-  border-color: #165dff;
-  color: #165dff;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.1);
-}
-
-.table-section {
-  margin-bottom: 24px;
-}
-
-.table-card {
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  border: none;
-}
-
-.card-title {
+.toolbar-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
-  color: #1d2129;
-}
-
-.card-icon {
-  color: #165dff;
-  font-size: 16px;
-}
-
-.count-tag {
   margin-left: auto;
-  font-size: 12px;
 }
 
-.submit-table {
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.submit-table :deep(.arco-table-th) {
-  background: #f7f8fa;
+.id-cell {
+  font-size: 13px;
   font-weight: 600;
-  color: #1d2129;
-  border-bottom: 1px solid #e5e6eb;
-}
-
-.submit-table :deep(.arco-table-td) {
-  border-bottom: 1px solid #f2f3f5;
-  padding: 16px 12px;
-}
-
-.submit-table :deep(.arco-table-tr:hover) {
-  background: #f0f9ff;
-}
-
-.success-row {
-  background: rgba(0, 180, 42, 0.05) !important;
-}
-
-.submit-id {
-  display: flex;
-  align-items: center;
-}
-
-.id-number {
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-weight: 600;
-  color: #165dff;
-  font-size: 14px;
-}
-
-.language-info {
-  display: flex;
-  align-items: center;
-}
-
-.language-tag {
-  font-weight: 500;
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
-.judge-tag {
-  font-weight: 500;
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
-.status-info {
-  display: flex;
-  align-items: center;
-}
-
-.status-tag {
-  font-weight: 500;
-  border-radius: 6px;
-  padding: 2px 8px;
-  font-size: 12px;
-}
-
-.status-tag.loading {
-  background: #fff7e6;
-  color: #fa8c16;
-  border: 1px solid #ffd591;
+  color: var(--soj-ink-muted);
 }
 
 .question-link {
-  color: #165dff;
-  font-weight: 500;
-  text-decoration: none;
-  transition: all 0.3s ease;
-}
-
-.question-link:hover {
-  color: #4080ff;
-  text-decoration: underline;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.user-avatar {
-  background: #f0f9ff;
-  color: #165dff;
-}
-
-.user-name {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--soj-ink-primary);
   font-size: 13px;
-  color: #1d2129;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--soj-accent);
+  }
+}
+
+.muted-text {
+  color: var(--soj-ink-muted);
+  font-size: 13px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 12px;
   font-weight: 500;
 }
 
-.create-time {
-  font-size: 14px;
-  color: #1d2129;
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+.lang-chip {
+  font-size: 12px;
+  color: var(--soj-ink-secondary);
+  background-color: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+  padding: 2px 7px;
+  border-radius: 4px;
 }
 
-/* 响应式设计 */
+.metric-cell {
+  font-size: 12px;
+  color: var(--soj-ink-secondary);
+}
+
+.user-cell {
+  font-size: 13px;
+  color: var(--soj-ink-primary);
+}
+
+.time-cell {
+  font-size: 12px;
+  color: var(--soj-ink-muted);
+}
+
 @media (max-width: 768px) {
-  .question-submit-view {
-    padding: 16px;
-  }
-
-  .header-content {
-    flex-direction: column;
-    gap: 16px;
-    align-items: flex-start;
-  }
-
-  .header-stats {
-    width: 100%;
-    justify-content: space-between;
-    gap: 16px;
-  }
-
-  .stat-item {
-    flex: 1;
-    min-width: auto;
-    padding: 12px 16px;
-  }
-
-  .search-form {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .search-input,
-  .language-select {
+  .lang-select {
     width: 100%;
   }
 
-  .search-actions {
-    display: flex;
-    justify-content: space-between;
+  .toolbar-actions {
+    margin-left: 0;
+    width: 100%;
   }
 }
 </style>

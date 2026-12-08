@@ -53,7 +53,7 @@
                 <a-radio value="virtual" v-if="contest?.allowVirtual">虚拟参赛</a-radio>
               </a-radio-group>
 
-              <a-checkbox v-model="showMyRank" @change="handleShowMyRank" v-if="store.state.user.loginUser.id">
+              <a-checkbox v-model="showMyRank" @change="handleShowMyRank" v-if="userStore.loginUser.id">
                 只看我的排名
               </a-checkbox>
             </div>
@@ -65,7 +65,7 @@
                   {{ getTimeRemaining() }}
                 </span>
                 <span v-else>
-                  比赛已{{ contest?.status === 0 ? '未开始' : '结束' }}
+                  {{ contest?.status === 0 ? '比赛未开始' : '比赛已结束' }}
                 </span>
               </div>
 
@@ -82,6 +82,17 @@
         </a-card>
       </div>
 
+      <div class="reveal-panel">
+      <a-alert v-if="revealState?.isFrozen" class="freeze-notice" title="榜单已冻结">未揭晓选手仅显示封榜前的成绩；比赛结束后可逐人滚榜。</a-alert>
+      <div v-if="canManageReveal && contest?.contestType === 1 && contest?.status === 2 && revealState?.status !== 3" class="reveal-controls">
+        <a-button v-if="revealState?.status !== 2" type="primary" :loading="revealing" @click="reveal('start')">开始滚榜</a-button>
+        <template v-else>
+          <a-button type="primary" :loading="revealing" @click="reveal('next')">揭晓下一位</a-button>
+          <a-button :loading="revealing" @click="reveal('finish')">公布全部成绩</a-button>
+          <span>已揭晓 {{ revealState.revealedUserIds.length }} 人</span>
+        </template>
+      </div>
+      </div>
       <!-- 排行榜表格 -->
       <div class="ranking-table-container">
 
@@ -89,7 +100,8 @@
           <!-- ACM/ICPC 赛制排行榜 -->
           <a-table
             v-if="contest?.contestType === 1"
-            :data="rankings"
+            :data="displayRankings"
+            :row-key="(record: any) => `${record.userId}:${record.participationType}`"
             :pagination="{
               current: currentPage,
               pageSize: pageSize,
@@ -102,35 +114,35 @@
             :scroll="{ x: 'max-content' }"
           >
             <template #columns>
-              <a-table-column title="排名" width="80" align="center" fixed="left">
+              <a-table-column title="排名" :width="80" align="center" fixed="left">
                 <template #cell="{ record }">
-                  <div class="rank-cell" :class="getRankClass(record.rank)">
+                  <div class="rank-cell" :data-user-id="String(record.userId)" :class="[getRankClass(record.rank), { revealed: String(record.userId) === highlightedUser }]">
                     <icon-trophy v-if="record.rank <= 3" class="trophy-icon" />
                     {{ record.rank }}
                   </div>
                 </template>
               </a-table-column>
 
-              <a-table-column title="用户" width="200" fixed="left">
+              <a-table-column title="用户" :width="200" fixed="left">
                 <template #cell="{ record }">
                   <div class="user-cell">
-                    <a-avatar  size="small">
-                      <img :src="record.user?.userAvatar" alt="用户头像" />
-                      {{ record.userName?.[0] }}
+                    <a-avatar  :size="32">
+                      <img v-if="record.user?.userAvatar" :src="record.user.userAvatar" alt="用户头像" />
+                      <span v-else>{{ record.user?.userName?.[0] || '?' }}</span>
                     </a-avatar>
                     <span class="username">{{ record.user?.userName }}</span>
-                    <a-tag v-if="record.isVirtual" color="orange" size="mini">虚拟</a-tag>
+                    <a-tag v-if="record.participationType === 1" color="orange" size="small">虚拟</a-tag>
                   </div>
                 </template>
               </a-table-column>
 
-              <a-table-column title="解题数" width="100" align="center" :sortable="{ sortDirections: ['ascend', 'descend'] }">
+              <a-table-column title="解题数" :width="100" align="center" :sortable="{ sortDirections: ['ascend', 'descend'] }">
                 <template #cell="{ record }">
                   <div class="solved-count">{{ record.acceptCount || 0 }}</div>
                 </template>
               </a-table-column>
 
-              <a-table-column title="总用时" width="100" align="center" :sortable="{ sortDirections: ['ascend', 'descend'] }">
+              <a-table-column title="总用时" :width="100" align="center" :sortable="{ sortDirections: ['ascend', 'descend'] }">
                 <template #cell="{ record }">
                   <div class="total-time">{{ formatTime(record.totalTime) }}</div>
                 </template>
@@ -141,7 +153,7 @@
                 v-for="(problem, index) in getProblemsForDisplay()"
                 :key="problem.questionId || index"
                 :title="`${String.fromCharCode(65 + index)}`"
-                width="70"
+                :width="70"
                 align="center"
               >
                 <template #cell="{ record }">
@@ -161,7 +173,8 @@
           <!-- OI/IOI 赛制排行榜 -->
           <a-table
             v-else
-            :data="rankings"
+            :data="displayRankings"
+            :row-key="(record: any) => `${record.userId}:${record.participationType}`"
             :pagination="{
               current: currentPage,
               pageSize: pageSize,
@@ -174,29 +187,29 @@
             :scroll="{ x: 'max-content' }"
           >
             <template #columns>
-              <a-table-column title="排名" width="80" align="center" fixed="left">
+              <a-table-column title="排名" :width="80" align="center" fixed="left">
                 <template #cell="{ record }">
-                  <div class="rank-cell" :class="getRankClass(record.rank)">
+                  <div class="rank-cell" :data-user-id="String(record.userId)" :class="[getRankClass(record.rank), { revealed: String(record.userId) === highlightedUser }]">
                     <icon-trophy v-if="record.rank <= 3" class="trophy-icon" />
                     {{ record.rank }}
                   </div>
                 </template>
               </a-table-column>
 
-              <a-table-column title="用户" width="200" fixed="left">
+              <a-table-column title="用户" :width="200" fixed="left">
                 <template #cell="{ record }">
                   <div class="user-cell">
-                    <a-avatar  size="small">
-                      <img :src="record.userAvatar" alt="用户头像" />
-                      {{ record.userName?.[0] }}
+                    <a-avatar  :size="32">
+                      <img v-if="record.user?.userAvatar" :src="record.user.userAvatar" alt="用户头像" />
+                      <span v-else>{{ record.user?.userName?.[0] || '?' }}</span>
                     </a-avatar>
-                    <span class="username">{{ record.userName }}</span>
-                    <a-tag v-if="record.isVirtual" color="orange" size="mini">虚拟</a-tag>
+                    <span class="username">{{ record.user?.userName }}</span>
+                    <a-tag v-if="record.participationType === 1" color="orange" size="small">虚拟</a-tag>
                   </div>
                 </template>
               </a-table-column>
 
-              <a-table-column title="总分" width="100" align="center" :sortable="{ sortDirections: ['ascend', 'descend'] }">
+              <a-table-column title="总分" :width="100" align="center" :sortable="{ sortDirections: ['ascend', 'descend'] }">
                 <template #cell="{ record }">
                   <div class="total-score">{{ record.totalScore || 0 }}</div>
                 </template>
@@ -204,10 +217,10 @@
 
               <!-- 动态题目列 -->
               <a-table-column
-                v-for="(problem, index) in contestQuestion.value"
+                v-for="(problem, index) in contestQuestion"
                 :key="problem.questionId"
                 :title="`${String.fromCharCode(65 + index)} (${problem.score}分)`"
-                width="120"
+                :width="120"
                 align="center"
               >
                 <template #cell="{ record }">
@@ -235,7 +248,7 @@
                 {{ myRanking.totalScore || 0 }}分
               </span>
             </div>
-            <a-button size="mini" @click="scrollToMyRank">
+            <a-button size="small" @click="scrollToMyRank">
               定位
             </a-button>
           </div>
@@ -246,27 +259,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
+import { useContestClock } from '@/hooks/useContestClock'
+import { getRevealState, advanceReveal, getMyContestRanking, type RevealState } from '@/services/contest'
 import { useRoute, useRouter } from 'vue-router'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores'
 import { Message } from '@arco-design/web-vue'
 import { Service } from "../../../generated";
 import type { ContestVO, ContestRankingVO, ContestQuestionVO, ACMContestRankingVO } from '../../../generated'
-import moment from 'moment'
+import dayjs from '@/utils/dayjs'
 import jsPDF from 'jspdf'
-import './../../utils/KaiShu-normal.js'
 
 
 const route = useRoute()
 const router = useRouter()
-const store = useStore()
+const userStore = useUserStore()
 
 // 基础数据
 const contest = ref<ContestVO>()
 const contestQuestion = ref<ContestQuestionVO[]>([])
 const rankings = ref<ContestRankingVO[]>([])
-const acmRankings = ref<ACMContestRankingVO[]>([])
+
 const myRanking = ref<ContestRankingVO>()
+const displayRankings = computed(() => showMyRank.value ? (myRanking.value ? [myRanking.value] : []) : rankings.value)
+const now = useContestClock(contest, async () => { await loadContestInfo(); await loadRankings(false); if (contest.value?.status === 1 && !autoRefresh.value) { autoRefresh.value = true; startAutoRefresh() } })
+const revealState = ref<RevealState>()
+const revealing = ref(false)
+const highlightedUser = ref('')
+const canManageReveal = computed(() => ['admin', 'super_admin'].includes(userStore.loginUser.userRole || '') || String(userStore.loginUser.id) === String(contest.value?.creator?.id))
+let loadVersion = 0
 const loading = ref(false)
 const refreshing = ref(false)
 const exporting = ref(false)
@@ -318,113 +339,56 @@ const loadContestQuestions = async () => {
   }
 }
 
-// 获取排行榜数据
+const fetchRankingPage = (page: number, size: number, type = rankingType.value) => {
+  const id = route.params.id as any
+  const apis = contest.value?.contestType === 1
+    ? [Service.getAcmRankingUsingGet, Service.getAcmOfficialRankingUsingGet, Service.getAcmVirtualRankingUsingGet]
+    : contest.value?.contestType === 2
+    ? [Service.getOiRankingUsingGet, Service.getOiOfficialRankingUsingGet, Service.getOiVirtualRankingUsingGet]
+    : [Service.getIoiRankingUsingGet, Service.getIoiOfficialRankingUsingGet, Service.getIoiVirtualRankingUsingGet]
+  return apis[type === 'official' ? 1 : type === 'virtual' ? 2 : 0](id, page, size)
+}
+const loadMyRanking = async () => {
+  if (!userStore.loginUser.id) return
+  const category = rankingType.value === 'official' ? 0 : rankingType.value === 'virtual' ? 1 : undefined
+  const response = await getMyContestRanking(String(route.params.id), category)
+  myRanking.value = response.code === 200 ? response.data : undefined
+}
 const loadRankings = async (showLoading = true) => {
+  const version = ++loadVersion
   if (showLoading) loading.value = true
-
   try {
-    const contestId = route.params.id as string
-    let response
-
-    if (contest.value?.contestType === 1) {
-      // ACM 赛制 - 使用新的ACM排名接口
-      if (rankingType.value === 'official') {
-        response = await Service.getAcmOfficialRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      } else if (rankingType.value === 'virtual') {
-        // 对于虚拟参赛，使用通用ACM接口
-        response = await Service.getAcmVirtualRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      } else {
-        // 全部排名 - 使用ACM排名接口
-        response = await Service.getAcmRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      }
-
-      if (response.code === 200 && response.data) {
-        acmRankings.value = response.data
-        // 将ACM排名数据转换为通用格式以兼容现有显示逻辑
-        rankings.value = response.data.map((acmRank: ACMContestRankingVO) => ({
-          ...acmRank,
-          userName: acmRank.user?.userName,
-          userAvatar: acmRank.user?.userAvatar,
-          isVirtual: acmRank.participationType === 2
-        }))
-      }
-    } else if (contest.value?.contestType === 2) {
-      // OI 赛制 - 使用新的OI排名接口
-      if (rankingType.value === 'official') {
-        response = await Service.getOiOfficialRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      } else if (rankingType.value === 'virtual') {
-        response = await Service.getOiVirtualRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      } else {
-        // 全部排名 - 使用OI排名接口
-        response = await Service.getOiRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      }
-
-      if (response.code === 200 && response.data) {
-        rankings.value = response.data
-      }
-    } else if (contest.value?.contestType === 3) {
-      // IOI 赛制 - 使用新的IOI排名接口
-      if (rankingType.value === 'official') {
-        response = await Service.getIoiOfficialRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      } else if (rankingType.value === 'virtual') {
-        response = await Service.getIoiVirtualRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      } else {
-        // 全部排名 - 使用IOI排名接口
-        response = await Service.getIoiRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-      }
-
-      if (response.code === 200 && response.data) {
-        rankings.value = response.data
-      }
-    } else {
-      // 兜底：使用通用排名接口（如果其他类型或未知类型）
-      response = await Service.getContestRankingUsingGet(contestId as any, currentPage.value, pageSize.value)
-
-      if (response.code === 200 && response.data) {
-        rankings.value = response.data
-      }
-    }
-
-    if (response.code === 200 && response.data) {
-      // 获取参赛总人数
-      try {
-        const countResponse = await Service.getParticipantCountUsingGet(contestId as any)
-        if (countResponse.code === 200) {
-          totalParticipants.value = countResponse.data || 0
-        }
-      } catch (error) {
-        console.error('获取参赛人数失败:', error)
-        // 如果获取参赛人数失败，使用返回的数据长度作为估算
-        totalParticipants.value = response.data.length || 0
-      }
-
-      // 获取我的排名
-      if (store.state.user.loginUser.id) {
-        await loadMyRanking()
-      }
-    } else {
-      Message.error(response.message || '获取排行榜失败')
-    }
+    const id = route.params.id as any
+    const countApi = rankingType.value === 'official' ? Service.getOfficialParticipantCountUsingGet
+      : rankingType.value === 'virtual' ? Service.getVirtualParticipantCountUsingGet : Service.getParticipantCountUsingGet
+    const [response, count, state] = await Promise.all([
+      fetchRankingPage(currentPage.value, pageSize.value), countApi(id), getRevealState(String(id))
+    ])
+    if (version !== loadVersion) return
+    if (response.code !== 200 || !response.data) throw new Error(response.message || '获取排行榜失败')
+    rankings.value = response.data
+    if (count.code === 200) totalParticipants.value = count.data || 0
+    if (state.code === 200) revealState.value = state.data
+    await loadMyRanking()
   } catch (error) {
-    console.error('获取排行榜失败:', error)
-    Message.error('获取排行榜失败')
+    Message.error(error instanceof Error ? error.message : '获取排行榜失败')
   } finally {
-    if (showLoading) loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
-
-// 获取我的排名
-const loadMyRanking = async () => {
+const reveal = async (action: 'start'|'next'|'finish') => {
+  revealing.value = true
   try {
-    const contestId = route.params.id as string
-    const response = await Service.getMyRankingUsingGet(contestId as any)
-
-    if (response.code === 200 && response.data) {
-      myRanking.value = response.data
-    }
-  } catch (error) {
-    console.error('获取我的排名失败:', error)
-  }
+    const previous = new Set(revealState.value?.revealedUserIds || [])
+    const response = await advanceReveal(String(route.params.id), action)
+    if (response.code !== 200 || !response.data) throw new Error(response.message || '滚榜操作失败')
+    revealState.value = response.data
+    highlightedUser.value = response.data.revealedUserIds.find(id => !previous.has(id)) || ''
+    rankingType.value = 'official'
+    await loadRankings(false)
+    if (highlightedUser.value) await locateUser(highlightedUser.value)
+  } catch (error) { Message.error(error instanceof Error ? error.message : '滚榜操作失败') }
+  finally { revealing.value = false }
 }
 
 // 刷新排名
@@ -448,13 +412,7 @@ const handleTypeChange = () => {
 }
 
 // 只看我的排名
-const handleShowMyRank = () => {
-  if (showMyRank.value && myRanking.value) {
-    rankings.value = [myRanking.value]
-  } else {
-    loadRankings()
-  }
-}
+const handleShowMyRank = () => { /* displayRankings preserves the filter across refreshes. */ }
 
 // 自动刷新切换
 const toggleAutoRefresh = () => {
@@ -480,60 +438,21 @@ const stopAutoRefresh = () => {
 }
 
 // 定位到我的排名
-const scrollToMyRank = () => {
-  if (!myRanking.value) return
-
-  const rankPerPage = pageSize.value
-  const targetPage = Math.ceil((myRanking.value.rank || 1) / rankPerPage)
-
-  if (targetPage !== currentPage.value) {
-    currentPage.value = targetPage
-    loadRankings()
-  }
-
-  // 滚动到对应行
-  setTimeout(() => {
-    const targetRow = document.querySelector(`[data-rank="${myRanking.value?.rank}"]`)
-    if (targetRow) {
-      targetRow.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }
-  }, 500)
+const locateUser = async (userId: string) => {
+  showMyRank.value = false
+  const all = await loadAllRankingsForExport()
+  const index = all.findIndex(r => String(r.userId) === userId)
+  if (index < 0) return
+  currentPage.value = Math.floor(index / pageSize.value) + 1
+  await loadRankings()
+  await nextTick()
+  document.querySelector(`[data-user-id="${userId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
+const scrollToMyRank = () => locateUser(String(userStore.loginUser.id))
 
 // 返回比赛
 const goToContest = () => {
   router.push(`/contest/${contest.value?.id}`)
-}
-
-// 获取所有用户的提交记录（用于PDF导出）
-const getAllSubmissions = async () => {
-  try {
-    const contestId = route.params.id as string
-    console.log('开始获取提交记录，比赛ID:', contestId)
-
-    const response = await Service.getAllContestSubmissionsUsingGet(
-      contestId as any,
-      1,
-      undefined,
-      undefined,
-      1000, // 获取大量数据
-      undefined
-    )
-
-    console.log('提交记录响应:', response)
-
-    if (response.code === 200 && response.data) {
-      const submissions = response.data.records || []
-      console.log('获取到的提交记录数量:', submissions.length)
-      console.log('第一条提交记录样本:', submissions[0])
-      return submissions
-    }
-    console.log('未获取到提交记录数据')
-    return []
-  } catch (error) {
-    console.error('获取提交记录失败:', error)
-    return []
-  }
 }
 
 // 导出PDF功能
@@ -545,11 +464,12 @@ const exportToPdf = async () => {
     Message.info('正在生成PDF，请稍候...')
 
     // 获取所有排名数据（不分页）
-    const allRankingsResponse = await loadAllRankingsForExport()
+    const all = await loadAllRankingsForExport()
+    const allRankingsResponse = showMyRank.value ? all.filter(r => String(r.userId) === String(userStore.loginUser.id)) : all
 
-    // 获取所有提交记录
-    const submissions = await getAllSubmissions()
-    console.log('PDF导出中获取的提交记录数量:', submissions.length)
+
+    // 按需加载中文字体，避免进入主包
+    await import('@/utils/KaiShu-normal.js')
 
     // 创建PDF文档
     const pdf = new jsPDF('l', 'mm', 'a4') // 横向A4
@@ -576,7 +496,7 @@ const exportToPdf = async () => {
     yPosition += 8
     pdf.text(`比赛类型: ${getContestTypeName(contest.value?.contestType)}`, marginLeft, yPosition)
     yPosition += 8
-    pdf.text(`导出时间: ${moment().format('YYYY-MM-DD HH:mm:ss')}`, marginLeft, yPosition)
+    pdf.text(`导出时间: ${dayjs().format('YYYY-MM-DD HH:mm:ss')}`, marginLeft, yPosition)
     yPosition += 15
 
     // 排名榜标题
@@ -603,7 +523,7 @@ const exportToPdf = async () => {
     yPosition += 8
 
     // 绘制排名数据
-    allRankingsResponse.slice(0, 30).forEach((ranking: any) => {
+    allRankingsResponse.forEach((ranking: any) => {
       if (yPosition > 180) { // 换页
         pdf.addPage()
         pdf.setFont('KaiShu')
@@ -630,7 +550,7 @@ const exportToPdf = async () => {
 
 
     // 保存PDF
-    const fileName = `${contest.value?.title || '比赛'}_排名报告_${moment().format('YYYYMMDD_HHmmss')}.pdf`
+    const fileName = `${contest.value?.title || '比赛'}_排名报告_${dayjs().format('YYYYMMDD_HHmmss')}.pdf`
     pdf.save(fileName)
 
     Message.success('PDF导出成功')
@@ -645,55 +565,26 @@ const exportToPdf = async () => {
 
 // 获取所有排名数据（不分页，用于导出）
 const loadAllRankingsForExport = async () => {
-  try {
-    const contestId = route.params.id as string
-    let response
-
-    if (contest.value?.contestType === 1) {
-      // ACM赛制
-      response = await Service.getAcmRankingUsingGet(contestId as any, 1, 1000)
-    } else if (contest.value?.contestType === 2) {
-      // OI赛制
-      response = await Service.getOiRankingUsingGet(contestId as any, 1, 1000)
-    } else if (contest.value?.contestType === 3) {
-      // IOI赛制
-      response = await Service.getIoiRankingUsingGet(contestId as any, 1, 1000)
-    } else {
-      // 兜底
-      response = await Service.getContestRankingUsingGet(contestId as any, 1, 1000)
-    }
-
-    if (response.code === 200 && response.data) {
-      if (contest.value?.contestType === 1) {
-        // 转换ACM排名数据格式
-        return response.data.map((acmRank: any) => ({
-          ...acmRank,
-          userName: acmRank.user?.userName,
-          userAvatar: acmRank.user?.userAvatar,
-          isVirtual: acmRank.participationType === 2
-        }))
-      }
-      return response.data
-    }
-    return []
-  } catch (error) {
-    console.error('获取所有排名数据失败:', error)
-    return []
+  const result: any[] = []
+  for (let page = 1; ; page++) {
+    const response = await fetchRankingPage(page, 200)
+    if (response.code !== 200 || !response.data) throw new Error(response.message || '获取排名失败')
+    result.push(...response.data)
+    if (response.data.length < 200) return result
   }
 }
-
 
 // 计算属性
 const getTimeRemaining = () => {
   if (!contest.value?.endTime) return ''
 
-  const endTime = moment(contest.value.endTime)
-  const now = moment()
-  const remaining = endTime.diff(now)
+  const endTime = dayjs(contest.value.endTime)
+  const current = dayjs(now.value)
+  const remaining = endTime.diff(current)
 
   if (remaining <= 0) return '比赛已结束'
 
-  const duration = moment.duration(remaining)
+  const duration = dayjs.duration(remaining)
   const hours = Math.floor(duration.asHours())
   const minutes = duration.minutes()
   const seconds = duration.seconds()
@@ -771,14 +662,14 @@ const getRankClass = (rank: number) => {
 }
 
 const formatTime = (minutes?: number) => {
-  if (!minutes) return '-'
+  if (minutes == null) return '-'
   const hours = Math.floor(minutes / 60)
   const mins = minutes % 60
   return `${hours}:${mins.toString().padStart(2, '0')}`
 }
 
 // ACM 赛制相关函数
-const getProblemResultTime = (record: ContestRankingVO, problemId: string | number) => {
+const getProblemResultTime = (record: ContestRankingVO, problemId?: string | number) => {
   const result = record.problemResults?.find(p => p.questionId?.toString() === problemId?.toString())
   if (!result) return ''
 
@@ -789,7 +680,7 @@ const getProblemResultTime = (record: ContestRankingVO, problemId: string | numb
   return ''
 }
 
-const getProblemResultAttemptText = (record: ContestRankingVO, problemId: string | number) => {
+const getProblemResultAttemptText = (record: ContestRankingVO, problemId?: string | number) => {
   const result = record.problemResults?.find(p => p.questionId?.toString() === problemId?.toString())
   if (!result) return ''
 
@@ -807,7 +698,7 @@ const getProblemResultAttemptText = (record: ContestRankingVO, problemId: string
   return ''
 }
 
-const getProblemResultClass = (record: ContestRankingVO, problemId: string | number) => {
+const getProblemResultClass = (record: ContestRankingVO, problemId?: string | number) => {
   const result = record.problemResults?.find(p => p.questionId?.toString() === problemId?.toString())
   if (!result) return ''
 
@@ -817,7 +708,7 @@ const getProblemResultClass = (record: ContestRankingVO, problemId: string | num
 }
 
 // OI 赛制相关函数
-const getProblemScore = (record: ContestRankingVO, problemId: string | number) => {
+const getProblemScore = (record: ContestRankingVO, problemId?: string | number) => {
   const result = record.problemResults?.find(p => p.questionId?.toString() === problemId?.toString())
   if (!result) return ''
 
@@ -833,7 +724,7 @@ const getProblemScore = (record: ContestRankingVO, problemId: string | number) =
   return result?.score || 0
 }
 
-const getProblemScoreClass = (record: ContestRankingVO, problemId: string | number) => {
+const getProblemScoreClass = (record: ContestRankingVO, problemId?: string | number) => {
   const result = record.problemResults?.find(p => p.questionId?.toString() === problemId?.toString())
   if (!result || !result.score) return ''
 
@@ -849,14 +740,16 @@ const getProblemScoreClass = (record: ContestRankingVO, problemId: string | numb
 }
 
 // 页面生命周期
-onMounted(() => {
-  Promise.all([loadContestInfo(), loadContestQuestions(), loadRankings()])
+onMounted(async () => {
+  await loadContestInfo()
+  await Promise.all([loadContestQuestions(), loadRankings()])
 
   // 如果比赛正在进行，启动自动刷新
-  if (contest.value?.status === 1) {
+  if (contest.value?.status !== 0) {
     autoRefresh.value = true
     startAutoRefresh()
   }
+  if (route.query.export === '1') await exportToPdf()
 })
 
 onUnmounted(() => {
@@ -866,7 +759,7 @@ onUnmounted(() => {
 
 <style scoped lang="less">
 .contest-ranking-view {
-  background: #f5f5f5;
+  background-color: var(--soj-bg-page);
   min-height: 100vh;
 }
 
@@ -876,7 +769,7 @@ onUnmounted(() => {
 }
 
 .ranking-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--soj-accent);
   color: white;
   margin-bottom: 24px;
 
@@ -1223,4 +1116,13 @@ onUnmounted(() => {
     }
   }
 }
+</style>
+
+<style scoped>
+.reveal-panel { max-width:1400px; margin:0 auto; padding:0 24px; box-sizing:border-box; }
+.freeze-notice,.reveal-controls { margin: 16px 0; }
+.reveal-controls { display:flex; align-items:center; gap:12px; }
+.rank-cell.revealed { animation: reveal-highlight 2s ease-out; }
+@keyframes reveal-highlight { from { background:#ffe4a3; } to { background:transparent; } }
+@media (prefers-reduced-motion:reduce) { .rank-cell.revealed { animation:none; background:#ffe4a3; } }
 </style>

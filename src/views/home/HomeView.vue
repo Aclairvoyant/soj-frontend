@@ -1,309 +1,220 @@
 <template>
   <div id="homeView">
-    <!-- 页面头部 -->
-    <div class="page-header">
-      <div class="header-content">
-        <div class="header-left">
-          <h1 class="page-title">欢迎来到 SOJ 在线判题系统</h1>
-          <p class="page-subtitle">提升编程技能，挑战自我极限</p>
+    <div class="home-container">
+      <!-- Compact Functional Welcome Strip -->
+      <section class="welcome-strip">
+        <div class="welcome-info">
+          <div class="welcome-heading">
+            <h1 class="welcome-title">
+              {{ greetingText }}
+            </h1>
+            <span v-if="checkInStreak > 0 || todayChecked" class="streak-badge tabular-nums">
+              <icon-fire class="streak-icon" />
+              <span>连续打卡 {{ checkInStreak }} 天</span>
+            </span>
+            <span v-else-if="userStore.isLoggedIn" class="streak-badge streak-badge--idle">
+              <icon-calendar class="streak-icon" />
+              <span>今日待打卡</span>
+            </span>
+          </div>
+          <p class="welcome-subtitle">
+            算法训练、在线评测、竞赛竞技与技术讨论一体化工作区
+          </p>
         </div>
-        <div class="header-stats">
-          <div class="stat-item">
-            <div class="stat-number">{{ todayStats.submissions }}</div>
-            <div class="stat-label">今日提交</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-number">{{ todayStats.solved }}</div>
-            <div class="stat-label">已解决</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-number">{{ todayStats.users }}</div>
-            <div class="stat-label">在线用户</div>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <a-row :gutter="24" class="main-content">
-      <a-col :span="18">
-        <!-- 帖子列表区域 -->
-        <div class="posts-section">
-          <PostView />
+        <div class="welcome-actions">
+          <a-button type="primary" @click="router.push('/questions')">
+            <template #icon><icon-code /></template>
+            开始刷题
+          </a-button>
+          <a-button @click="router.push('/contests')">
+            <template #icon><icon-trophy /></template>
+            参加竞赛
+          </a-button>
+          <a-button @click="router.push('/add/post')">
+            <template #icon><icon-edit /></template>
+            发布帖子
+          </a-button>
         </div>
-      </a-col>
+      </section>
 
-      <a-col :span="6">
-        <a-space direction="vertical" size="large" class="sidebar">
-          <!-- 公告区域 -->
-          <div class="sidebar-card">
+      <!-- Main 2-Column Workspace Grid (17 / 7) -->
+      <a-row :gutter="[20, 20]" class="main-grid">
+        <a-col :xs="24" :lg="17">
+          <PostView :key="userStore.loginUser.id ?? 'guest'" />
+        </a-col>
+
+        <a-col :xs="24" :lg="7">
+          <div class="right-rail">
             <AnnouncementView />
-          </div>
-          
-          <!-- 打卡签到区域 -->
-          <div class="sidebar-card">
-            <CheckInCalendar 
-              :checkInDays="checkInDays" 
+            <CheckInCalendar
+              :checkInDays="checkInDays"
               :todayChecked="todayChecked"
-              
             />
-          </div>
-          
-          <!-- 快速导航区域 -->
-          <div class="sidebar-card">
             <QuickNavigation />
           </div>
-        </a-space>
-      </a-col>
-    </a-row>
+        </a-col>
+      </a-row>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { computed, ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import { consecutiveDays } from "@/utils/checkin";
+import {
+  IconCalendar,
+  IconCode,
+  IconEdit,
+  IconFire,
+  IconTrophy,
+} from "@arco-design/web-vue/es/icon";
 import PostView from "@/views/home/PostView.vue";
 import AnnouncementView from "@/views/home/AnnouncementView.vue";
 import CheckInCalendar from "@/components/CheckInCalendar.vue";
 import QuickNavigation from "@/components/QuickNavigation.vue";
-import { Service } from '@/../generated/services/Service';
+import { Service } from "@/../generated/services/Service";
+import { useUserStore } from "@/stores";
 
-// 今日统计数据
-const todayStats = ref({
-  submissions: 128,
-  solved: 45,
-  users: 89
-});
+const router = useRouter();
+const userStore = useUserStore();
 
-// 打卡相关数据
-const checkInDays = ref<Array<string>>([]);
+const checkInDays = ref<string[]>([]);
 const todayChecked = ref(false);
-const loading = ref(false);
 
-// 获取打卡数据
-const fetchCheckInData = async () => {
-  loading.value = true;
-  try {
-    const res = await Service.getCheckinListUsingGet();
-    if (res.code === 200 && res.data) {
-      checkInDays.value = res.data.checkInDays || [];
-      todayChecked.value = res.data.todayChecked || false;
-    }
-  } finally {
-    loading.value = false;
+const greetingText = computed(() => {
+  if (userStore.isLoggedIn && userStore.loginUser.userName) {
+    return `欢迎回来，${userStore.loginUser.userName}`;
   }
-};
-
-
-// 初始化打卡数据
-onMounted(() => {
-  fetchCheckInData();
+  return "SOJ 在线判题与算法社区";
 });
+
+const checkInStreak = computed(() => consecutiveDays(checkInDays.value));
+
+watch(
+  () => userStore.loginUser.id,
+  async (userId, _previous, onCleanup) => {
+    checkInDays.value = [];
+    todayChecked.value = false;
+    if (!userId) return;
+    let active = true;
+    onCleanup(() => { active = false; });
+    try {
+      const res = await Service.getCheckinListUsingGet();
+      if (active && res.code === 200 && res.data) {
+        checkInDays.value = res.data.checkInDays || [];
+        todayChecked.value = Boolean(res.data.todayChecked);
+      }
+    } catch {
+      // An unavailable record must never show the previous account's history.
+    }
+  },
+  { immediate: true }
+);
 </script>
 
 <style lang="less" scoped>
 #homeView {
   width: 100%;
-  margin: 0;
-  padding: 24px;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  min-height: 100vh;
-  box-sizing: border-box;
+  min-height: calc(100vh - var(--soj-header-height));
+  background: var(--soj-bg-page);
+  padding: 20px 24px 36px;
 }
 
-// 页面头部样式
-.page-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 20px;
-  padding: 40px;
-  margin-bottom: 32px;
-  color: white;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
-  position: relative;
-  overflow: hidden;
-  
-  &::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    right: -50%;
-    width: 200%;
-    height: 200%;
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
-    animation: float 6s ease-in-out infinite;
-  }
+.home-container {
+  max-width: var(--soj-content-max-width);
+  margin: 0 auto;
 }
 
-.header-content {
-  position: relative;
-  z-index: 2;
+.welcome-strip {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 0;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 22px;
+  margin-bottom: 20px;
+  background: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
 }
 
-.header-left {
+.welcome-info {
+  min-width: 0;
   flex: 1;
 }
 
-.page-title {
-  font-size: 36px;
-  font-weight: 800;
-  margin: 0 0 12px 0;
-  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
-}
-
-.page-subtitle {
-  font-size: 18px;
-  margin: 0;
-  opacity: 0.9;
-  font-weight: 400;
-}
-
-.header-stats {
+.welcome-heading {
   display: flex;
-  gap: 24px;
-  position: relative;
-  z-index: 2;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 4px;
 }
 
-.stat-item {
-  text-align: center;
-  padding: 20px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
-  
-  &:hover {
-    transform: translateY(-4px);
-    background: rgba(255, 255, 255, 0.2);
-  }
-}
-
-.stat-number {
-  font-size: 32px;
+.welcome-title {
+  margin: 0;
+  font-size: 20px;
   font-weight: 700;
-  margin-bottom: 8px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--soj-ink-primary);
 }
 
-.stat-label {
-  font-size: 14px;
-  opacity: 0.8;
-  font-weight: 500;
-}
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-radius: var(--soj-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soj-ac);
+  background: var(--soj-ac-bg);
 
-// 主内容区域
-.main-content {
-  position: relative;
-  z-index: 1;
-}
-
-// 帖子列表区域
-.posts-section {
-  background: white;
-  border-radius: 20px;
-  padding: 32px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  
-  :deep(.arco-form) {
-    margin-bottom: 24px;
+  .streak-icon {
+    font-size: 13px;
   }
-  
-  :deep(.arco-list) {
-    .arco-list-item {
-      border-radius: 12px;
-      margin-bottom: 16px;
-      transition: all 0.3s ease;
-      
-      &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-      }
-    }
+
+  &--idle {
+    color: var(--soj-ink-secondary);
+    background: var(--soj-bg-subtle);
   }
 }
 
-// 侧边栏样式
-.sidebar {
-  .sidebar-card {
-    background: white;
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-    transition: all 0.3s ease;
-    
-    &:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
-    }
-  }
+.welcome-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: var(--soj-ink-secondary);
 }
 
-// 动画效果
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-20px) rotate(180deg);
-  }
+.welcome-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-// 响应式设计
-@media (max-width: 1200px) {
-  .header-stats {
-    gap: 20px;
-  }
-  
-  .stat-item {
-    padding: 16px;
-  }
-  
-  .stat-number {
-    font-size: 24px;
-  }
+.right-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 @media (max-width: 768px) {
   #homeView {
+    padding: 16px 12px 28px;
+  }
+
+  .welcome-strip {
+    flex-direction: column;
+    align-items: flex-start;
     padding: 16px;
   }
-  
-  .page-header {
-    padding: 24px;
-  }
-  
-  .header-content {
-    flex-direction: column;
-    gap: 24px;
-    align-items: flex-start;
-  }
-  
-  .header-left {
+
+  .welcome-actions {
     width: 100%;
-  }
-  
-  .page-title {
-    font-size: 28px;
-  }
-  
-  .page-subtitle {
-    font-size: 16px;
-  }
-  
-  .header-stats {
-    flex-direction: column;
-    gap: 16px;
-    width: 100%;
-  }
-  
-  .stat-item {
-    width: 100%;
-  }
-  
-  .posts-section {
-    padding: 20px;
   }
 }
 </style>

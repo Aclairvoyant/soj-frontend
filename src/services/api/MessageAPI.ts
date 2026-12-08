@@ -40,6 +40,10 @@ export class MessageAPI {
   }
 
   // 批量标记已读
+  static async markAsUnread(messageId: number) {
+    return UnifiedMessageControllerService.markAsUnreadUsingPost(messageId);
+  }
+
   static async markBatchAsRead(messageIds: number[]): Promise<any> {
     return await UnifiedMessageControllerService.markBatchAsReadUsingPost(messageIds);
   }
@@ -111,7 +115,7 @@ export class MessageAPI {
     content: string;
     messageType: string;
     priority: string;
-    recipientIds: number[];
+    recipientIds: (number|string)[];
     extraData?: string;
   }): Promise<any> {
     const request: AdminSendMessageRequest = {
@@ -133,7 +137,7 @@ export class MessageAPI {
     content: string;
     messageType: string;
     priority: string;
-    contestId: number;
+    contestId: number | string;
     extraData?: string;
   }): Promise<any> {
     const request: AdminSendMessageRequest = {
@@ -141,14 +145,12 @@ export class MessageAPI {
       content: data.content,
       messageType: data.messageType,
       priority: data.priority,
-      extraData: JSON.stringify({
-        contestId: data.contestId,
-        ...(data.extraData ? JSON.parse(data.extraData) : {})
-      }),
+      contestId: data.contestId,
+      extraData: data.extraData,
       sendMode: 'contest',
       pushNotification: true,
     };
-    return await UnifiedMessageControllerService.sendBatchMessageUsingPost(request);
+    return await UnifiedMessageControllerService.sendContestMessageUsingPost(request);
   }
 
   // 发送紧急通知

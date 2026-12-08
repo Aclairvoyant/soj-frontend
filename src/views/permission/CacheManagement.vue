@@ -29,7 +29,8 @@
           </template>
 
           <!-- 缓存统计概览 -->
-          <div class="cache-overview">
+          <a-alert v-if="statsError" type="error">{{ statsError }}</a-alert>
+          <div v-else class="cache-overview">
 
             <a-row :gutter="16">
               <a-col :span="6">
@@ -106,7 +107,7 @@
                     <h4>清理用户权限缓存</h4>
                     <p>清理所有用户的权限缓存数据</p>
                     <a-button
-                      danger
+                      status="danger"
                       @click="handleClearCache('user')"
                       :loading="clearLoading.user"
                     >
@@ -120,7 +121,7 @@
                     <h4>清理角色权限缓存</h4>
                     <p>清理所有角色的权限缓存数据</p>
                     <a-button
-                      danger
+                      status="danger"
                       @click="handleClearCache('role')"
                       :loading="clearLoading.role"
                     >
@@ -134,7 +135,7 @@
                     <h4>清理资源权限缓存</h4>
                     <p>清理所有资源级权限缓存数据</p>
                     <a-button
-                      danger
+                      status="danger"
                       @click="handleClearCache('resource')"
                       :loading="clearLoading.resource"
                     >
@@ -148,7 +149,7 @@
                     <h4>清理全部缓存</h4>
                     <p>清理所有权限相关的缓存数据</p>
                     <a-button
-                      danger
+                      status="danger"
                       type="primary"
                       @click="handleClearCache('all')"
                       :loading="clearLoading.all"
@@ -162,7 +163,7 @@
 
             <a-col :span="12">
               <a-card title="单个缓存管理" size="small">
-                <a-form layout="vertical">
+                <a-form :model="singleCacheForm" layout="vertical">
                   <a-form-item label="缓存类型">
                     <a-select v-model="singleCacheForm.type" placeholder="选择缓存类型">
                       <a-option value="user">用户权限缓存</a-option>
@@ -175,7 +176,7 @@
                     v-if="singleCacheForm.type === 'user'"
                     label="用户ID"
                   >
-                    <a-input-number
+                    <a-input
                       v-model="singleCacheForm.userId"
                       placeholder="请输入用户ID"
                       style="width: 100%"
@@ -201,7 +202,7 @@
                     </a-form-item>
 
                     <a-form-item label="资源ID">
-                      <a-input-number
+                      <a-input
                         v-model="singleCacheForm.resourceId"
                         placeholder="请输入资源ID"
                         style="width: 100%"
@@ -209,7 +210,7 @@
                     </a-form-item>
 
                     <a-form-item label="目标用户ID">
-                      <a-input-number
+                      <a-input
                         v-model="singleCacheForm.targetUserId"
                         placeholder="请输入目标用户ID"
                         style="width: 100%"
@@ -228,7 +229,7 @@
                       </a-button>
 
                       <a-button
-                        danger
+                        status="danger"
                         @click="handleClearSingleCache"
                         :loading="clearSingleLoading"
                       >
@@ -340,6 +341,7 @@ interface CacheDetail {
 }
 
 const statsLoading = ref(false)
+const statsError = ref('')
 const warmupLoading = ref(false)
 const viewCacheLoading = ref(false)
 const clearSingleLoading = ref(false)
@@ -679,53 +681,11 @@ const fetchCacheStats = async () => {
       console.log('转换后的缓存统计:', cacheStats.value)
       Message.success('获取缓存统计成功')
     } else {
-      console.warn('缓存统计API返回异常:', response)
-      Message.warning(response.message || '获取缓存统计失败，使用默认数据')
-      // 如果没有数据，使用模拟数据结构
-      const mockData = {
-        userCache: { hitCount: '133', totalCount: '156', hitRate: '85.26%', missCount: '23' },
-        userPermissionCacheSize: '512000',
-        roleCache: { hitCount: '11', totalCount: '12', hitRate: '91.67%', missCount: '1' },
-        rolePermissionCacheSize: '256000',
-        resourceCache: { hitCount: '70', totalCount: '89', hitRate: '78.65%', missCount: '19' },
-        resourcePermissionCacheSize: '1024000'
-      }
-
-      cacheStats.value = {
-        userCacheCount: parseInt(mockData.userCache.totalCount) || 0,
-        userCacheHitRate: parseFloat(mockData.userCache.hitRate.replace('%', '')) || 0,
-        roleCacheCount: parseInt(mockData.roleCache.totalCount) || 0,
-        roleCacheHitRate: parseFloat(mockData.roleCache.hitRate.replace('%', '')) || 0,
-        resourceCacheCount: parseInt(mockData.resourceCache.totalCount) || 0,
-        resourceCacheHitRate: parseFloat(mockData.resourceCache.hitRate.replace('%', '')) || 0,
-        totalHitRate: calculateTotalHitRate(mockData) || 0,
-        memoryUsage: calculateMemoryUsage(mockData) || 0,
-      }
+      throw new Error(response.message || '未收到缓存统计')
     }
-
+    statsError.value = ''
   } catch (error) {
-    console.error('获取缓存统计失败:', error)
-    Message.error('获取缓存统计失败: ' + (error as Error).message)
-    // 在错误情况下使用模拟数据结构
-    const mockData = {
-      userCache: { hitCount: '133', totalCount: '156', hitRate: '85.26%', missCount: '23' },
-      userPermissionCacheSize: '512000',
-      roleCache: { hitCount: '11', totalCount: '12', hitRate: '91.67%', missCount: '1' },
-      rolePermissionCacheSize: '256000',
-      resourceCache: { hitCount: '70', totalCount: '89', hitRate: '78.65%', missCount: '19' },
-      resourcePermissionCacheSize: '1024000'
-    }
-
-    cacheStats.value = {
-      userCacheCount: parseInt(mockData.userCache.totalCount) || 0,
-      userCacheHitRate: parseFloat(mockData.userCache.hitRate.replace('%', '')) || 0,
-      roleCacheCount: parseInt(mockData.roleCache.totalCount) || 0,
-      roleCacheHitRate: parseFloat(mockData.roleCache.hitRate.replace('%', '')) || 0,
-      resourceCacheCount: parseInt(mockData.resourceCache.totalCount) || 0,
-      resourceCacheHitRate: parseFloat(mockData.resourceCache.hitRate.replace('%', '')) || 0,
-      totalHitRate: calculateTotalHitRate(mockData) || 0,
-      memoryUsage: calculateMemoryUsage(mockData) || 0,
-    }
+    statsError.value = '缓存统计不可用：' + (error as Error).message
   } finally {
     statsLoading.value = false
   }
@@ -785,7 +745,7 @@ onMounted(() => {
 
   .cache-content {
     .json-content {
-      background: #f5f5f5;
+      background-color: var(--soj-bg-page);
       padding: 12px;
       border-radius: 4px;
       font-size: 12px;

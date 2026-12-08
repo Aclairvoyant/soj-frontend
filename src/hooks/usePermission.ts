@@ -1,5 +1,5 @@
 import { ref, computed, type Ref, type ComputedRef } from 'vue'
-import { useStore } from 'vuex'
+import { useUserStore } from '@/stores'
 import { Service } from '../../generated'
 import type {
   PermissionCheckRequest,
@@ -58,12 +58,12 @@ export interface UsePermissionReturn {
 }
 
 export function usePermission(): UsePermissionReturn {
-  const store = useStore()
+  const userStore = useUserStore()
   const loading = ref<boolean>(false)
   const error = ref<string | null>(null)
 
   // 获取当前登录用户信息
-  const currentUser = computed(() => store.state.user.loginUser)
+  const currentUser = computed(() => userStore.loginUser)
 
   // 获取用户权限信息（缓存版本）
   const userPermissions = ref<UserPermissionVO | null>(null)

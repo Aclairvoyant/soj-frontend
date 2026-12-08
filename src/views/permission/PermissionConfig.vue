@@ -35,7 +35,7 @@
         <a-card title="权限操作管理" size="small">
           <template #extra>
             <a-space>
-              <a-button type="primary" size="small" @click="showAddActionModal = true">
+              <a-button type="primary" size="small" @click="openAdd">
                 新增操作
               </a-button>
               <a-button size="small" @click="fetchActions">
@@ -106,8 +106,8 @@
     <a-modal
       v-model:visible="showAddActionModal"
       :title="editingAction ? '编辑权限操作' : '新增权限操作'"
-      @ok="handleActionSubmit"
-      :confirm-loading="actionSubmitLoading"
+      @before-ok="handleActionSubmit"
+      :ok-loading="actionSubmitLoading"
     >
       <a-form :model="actionForm" layout="vertical">
         <a-form-item label="所属模块">
@@ -127,19 +127,19 @@
         </a-form-item>
 
         <a-form-item label="操作名称" name="actionName" required>
-          <a-input v-model:value="actionForm.actionName" placeholder="请输入操作名称" />
+          <a-input v-model="actionForm.actionName" placeholder="请输入操作名称" />
         </a-form-item>
 
         <a-form-item label="操作代码" name="actionCode" required>
           <a-input
-            v-model:value="actionForm.actionCode"
+            v-model="actionForm.actionCode"
             placeholder="请输入操作代码"
             :disabled="!!editingAction"
           />
         </a-form-item>
 
         <a-form-item label="操作描述">
-          <a-textarea v-model:value="actionForm.description" :rows="3" />
+          <a-textarea v-model="actionForm.description" :rows="3" />
         </a-form-item>
       </a-form>
     </a-modal>
@@ -150,6 +150,7 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import dayjs from 'dayjs'
+import { writeAction } from '@/services/adminWorkplace'
 import { Service } from '../../../generated'
 import type { PermissionModuleVO } from '../../../generated'
 import type { PermissionActionVO } from '../../../generated'
@@ -204,7 +205,7 @@ const actionColumns = [
     title: '操作',
     slotName: 'action',
     width: 120,
-    fixed: 'right',
+    fixed: 'right' as const,
   },
 ]
 
@@ -255,8 +256,14 @@ watch(selectedModule, (newModule) => {
 })
 
 // 事件处理方法
-const handleModuleSelect = (selectedKeys: string[]) => {
-  selectedModuleKeys.value = selectedKeys
+const handleModuleSelect = (selectedKeys: (string|number)[]) => {
+  selectedModuleKeys.value = selectedKeys.map(String)
+}
+
+const openAdd = () => {
+  editingAction.value = null
+  Object.assign(actionForm, {moduleCode: selectedModule.value?.moduleCode || '', actionCode: '', actionName: '', description: ''})
+  showAddActionModal.value = true
 }
 
 const handleEditAction = (action: ActionData) => {
@@ -273,17 +280,17 @@ const handleEditAction = (action: ActionData) => {
 const handleActionSubmit = async () => {
   if (!actionForm.moduleCode || !actionForm.actionName || !actionForm.actionCode) {
     Message.error('请填写必要信息')
-    return
+    return false
   }
 
   actionSubmitLoading.value = true
 
   try {
     if (editingAction.value) {
-      // TODO: 调用编辑API
+      await writeAction('PUT', editingAction.value.id!, {...actionForm})
       Message.success('权限操作编辑成功')
     } else {
-      // TODO: 调用新增API
+      await writeAction('POST', undefined, {...actionForm})
       Message.success('权限操作创建成功')
     }
 
@@ -295,10 +302,11 @@ const handleActionSubmit = async () => {
       actionCode: '',
       description: '',
     })
-    fetchActions()
+    await fetchActions()
+    return true
   } catch (error) {
-    console.error('操作失败:', error)
-    Message.error('操作失败')
+    Message.error((error as Error).message || '操作失败')
+    return false
   } finally {
     actionSubmitLoading.value = false
   }
@@ -306,12 +314,12 @@ const handleActionSubmit = async () => {
 
 const handleDeleteAction = async (actionId: number) => {
   try {
-    // TODO: 调用删除API
+    await writeAction('DELETE', actionId)
     Message.success('权限操作删除成功')
     fetchActions()
   } catch (error) {
     console.error('删除权限操作失败:', error)
-    Message.error('删除权限操作失败')
+    Message.error((error as Error).message || '删除权限操作失败')
   }
 }
 
@@ -338,14 +346,14 @@ const fetchModuleTree = async () => {
         }
         moduleMap.set(String(module.id!), node)
 
-        if (!module.parentId || module.parentId === 0 || module.parentId === '0') {
+        if (!module.parentId || String(module.parentId) === '0') {
           rootNodes.push(node)
         }
       })
 
       // 构建父子关系
       response.data.forEach((module: PermissionModuleVO) => {
-        if (module.parentId && module.parentId !== 0 && module.parentId !== '0') {
+        if (module.parentId && String(module.parentId) !== '0') {
           const parentNode = moduleMap.get(String(module.parentId))
           const childNode = moduleMap.get(String(module.id!))
           if (parentNode && childNode) {
@@ -383,6 +391,7 @@ const fetchActions = async () => {
   try {
     const moduleCode = selectedModule.value.moduleCode
     const response = await Service.getActionListUsingGet(moduleCode)
+    if (selectedModule.value?.moduleCode !== moduleCode) return
 
     if (response.code === 200 && response.data) {
       actionList.value = response.data
@@ -415,11 +424,10 @@ onMounted(() => {
     border-radius: 12px;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
     border: none;
-    backdrop-filter: blur(10px);
     background: rgba(255, 255, 255, 0.95);
 
     .arco-card-header {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      background: var(--soj-accent);
       color: white;
       border-radius: 12px 12px 0 0;
       padding: 16px 20px;
@@ -465,7 +473,7 @@ onMounted(() => {
         border-radius: 6px;
 
         .arco-tree-node-title {
-          color: #667eea;
+          color: var(--soj-accent);
           font-weight: 600;
         }
       }
@@ -491,7 +499,7 @@ onMounted(() => {
 
     .arco-tag {
       margin-left: 8px;
-      background: linear-gradient(135deg, #667eea, #764ba2);
+      background: var(--soj-accent);
       border: none;
       color: white;
       font-size: 11px;
@@ -508,7 +516,7 @@ onMounted(() => {
 
     .arco-descriptions-item-label {
       font-weight: 600;
-      color: #667eea;
+      color: var(--soj-accent);
     }
 
     .arco-descriptions-item-value {
@@ -523,9 +531,9 @@ onMounted(() => {
 
     .arco-table-th {
       background: linear-gradient(135deg, #f8f9ff, #f0f2ff);
-      color: #667eea;
+      color: var(--soj-accent);
       font-weight: 600;
-      border-bottom: 2px solid #667eea;
+      border-bottom: 2px solid var(--soj-accent);
     }
 
     .arco-table-td {
@@ -550,7 +558,7 @@ onMounted(() => {
     }
 
     .code {
-      color: #667eea;
+      color: var(--soj-accent);
       font-size: 12px;
       background: rgba(102, 126, 234, 0.1);
       padding: 2px 6px;
@@ -560,7 +568,7 @@ onMounted(() => {
   }
 
   :deep(.arco-btn-primary) {
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    background: var(--soj-accent);
     border: none;
     border-radius: 6px;
     font-weight: 500;
@@ -573,13 +581,13 @@ onMounted(() => {
   }
 
   :deep(.arco-btn-outline) {
-    border: 1px solid #667eea;
-    color: #667eea;
+    border: 1px solid var(--soj-accent);
+    color: var(--soj-accent);
     border-radius: 6px;
     font-weight: 500;
 
     &:hover {
-      background: #667eea;
+      background: var(--soj-accent);
       color: white;
       transform: translateY(-1px);
     }
@@ -606,7 +614,7 @@ onMounted(() => {
 
   :deep(.arco-modal) {
     .arco-modal-header {
-      background: linear-gradient(135deg, #667eea, #764ba2);
+      background: var(--soj-accent);
       color: white;
       border-radius: 8px 8px 0 0;
 
@@ -636,18 +644,18 @@ onMounted(() => {
     transition: all 0.3s ease;
 
     &:hover {
-      border-color: #667eea;
+      border-color: var(--soj-accent);
     }
 
     &:focus, &.arco-input-focus, &.arco-select-focus {
-      border-color: #667eea;
+      border-color: var(--soj-accent);
       box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
     }
   }
 
   :deep(.arco-spin) {
     .arco-spin-dot {
-      background: #667eea;
+      background: var(--soj-accent);
     }
   }
 }

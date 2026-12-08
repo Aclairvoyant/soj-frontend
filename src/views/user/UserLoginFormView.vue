@@ -13,9 +13,7 @@
         </p>
       </div>
       
-      <div class="form-error-msg" v-if="errorMessage">
-        <a-alert type="error" :content="errorMessage" show-icon />
-      </div>
+
       
     <a-form
         ref="loginFormRef"
@@ -103,7 +101,7 @@
               allow-clear
               :button-text="captchaTextRender"
               search-button
-              @search="handleSendCaptcha(userInfo.email)"
+              @search="handleSendCaptcha(userInfo.email, 'login')"
                 :button-props="{ disabled: !isAllowCount, size: 'large' }"
                 size="large"
                 class="form-input"
@@ -211,7 +209,7 @@
               allow-clear
               :button-text="captchaTextRender"
               search-button
-              @search="handleSendCaptcha(userInfo.email)"
+              @search="handleSendCaptcha(userInfo.email, 'register')"
                 :button-props="{ disabled: !isAllowCount, size: 'large' }"
                 size="large"
                 class="form-input"
@@ -250,28 +248,20 @@
           
           <div v-if="!formStatus" class="register-actions">
           <a-link
-              @click="
-              formStatus = !formStatus;
-              loginFormRef?.value?.resetFields();
-            "
+              @click="setFormMode(true)"
                 class="action-link"
             >
               已有账号? 去登录
           </a-link>
         </div>
           
-        <a-button
-              type="outline"
-            long
-              size="large"
-              class="register-btn"
-            @click="registerEvent"
-            :loading="loading"
-        >
-            <template #icon>
-              <icon-user-add />
-            </template>
-            {{ formStatus ? "注册账号" : "创建账号" }}
+        <a-button v-if="formStatus" type="outline" long size="large" class="register-btn" @click="setFormMode(false)">
+          <template #icon><icon-user-add /></template>
+          注册账号
+        </a-button>
+        <a-button v-else type="primary" html-type="submit" long size="large" class="submit-btn" :loading="loading">
+          <template #icon><icon-user-add /></template>
+          创建账号
         </a-button>
         </div>
     </a-form>
@@ -331,7 +321,7 @@
                 allow-clear
                 :button-text="captchaTextRender"
                 search-button
-                @search="handleSendCaptcha(forgetPasswordForm.email)"
+                @search="handleSendCaptcha(forgetPasswordForm.email, 'reset')"
                 :button-props="{ disabled: !isAllowCount, size: 'large' }"
                 size="large"
                 class="form-input"
@@ -400,256 +390,126 @@
 </template>
 
 <script lang="ts" setup>
-import {ref, reactive, onMounted, computed} from "vue";
+import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
+import type { FormInstance } from "@arco-design/web-vue";
 import {useRouter} from "vue-router";
-import {ValidatedError} from "@arco-design/web-vue/es/form/interface";
-import {useStore} from "vuex";
+import type { ValidatedError } from "@arco-design/web-vue/es/form/interface";
+import {useUserStore} from "@/stores";
 import useLoading from "@/hooks/loading";
 import message from "@arco-design/web-vue/es/message";
 import {Service} from "../../../generated";
 
 const router = useRouter();
-const errorMessage = ref("");
-//表单状态、用于判断是登录功能还是注册功能
 const formStatus = ref(true);
-const {loading, setLoading} = useLoading();
+const { loading, setLoading } = useLoading();
 const isEmailLogin = ref(false);
-const store = useStore();
-const captchaTextRender = ref("发送验证码");
-const timer = ref(60); //倒计时
-const isAllowCount = ref(true);
-const loginFormRef = ref(null) as any;
+const userStore = useUserStore();
+const loginFormRef = ref<FormInstance>();
 const forgetPasswordModalVisible = ref(false);
-const forgetPasswordForm = reactive({
-  email: '',
-  emailCode: '',
-  userPassword: '',
-  checkPassword: ''
-});
-const userInfo = reactive({
-  userAccount: "",
-  userPassword: "",
-  checkPassword: "",
-  email: "",
-  emailCode: "",
-});
+const forgetPasswordForm = reactive({ email: "", emailCode: "", userPassword: "", checkPassword: "" });
+const userInfo = reactive({ userAccount: "", userPassword: "", checkPassword: "", email: "", emailCode: "" });
+type FormResult = { errors?: Record<string, ValidatedError> };
 
-/**
- * 处理忘记密码
- */
-const openForgetPasswordModal = () => {
-  forgetPasswordModalVisible.value = true;
-};
+const openForgetPasswordModal = () => { forgetPasswordModalVisible.value = true; };
 
-const handleSubmitForgetPassword = async () => {
+const handleSubmitForgetPassword = async ({ errors }: FormResult) => {
+  if (errors || loading.value) return;
+  setLoading(true);
   try {
-    const {userPassword, checkPassword} = forgetPasswordForm;
-    if (userPassword !== checkPassword) {
-      message.error('两次输入的密码不一致');
+    const res = await Service.forgetPasswordUsingPost(forgetPasswordForm);
+    if (res.code !== 200) {
+      message.error(res.message || "密码重置失败");
       return;
     }
-    // 发送请求到后端，处理忘记密码逻辑
-    const res = await Service.forgetPasswordUsingPost(forgetPasswordForm);
-    if (res.code === 200) {
-      message.success('密码重置成功');
-    }
+    message.success("密码重置成功");
     forgetPasswordModalVisible.value = false;
-  } catch (error) {
-    //console.error('忘记密码请求失败:', error);
-    message.error('密码重置失败');
-  }
-};
-
-/**
- * 处理发送邮箱验证码请求
- */
-// const handleSendCaptcha = async () => {
-//   loginFormRef?.value?.validateField(
-//       "email",
-//       async (errors: undefined | Record<string, ValidatedError>) => {
-//         if (errors == void 0) {
-//           //校验通过
-//           if (isAllowCount.value) {
-//             // 允许计时
-//             const times = setInterval(() => {
-//               if (timer.value === 0) {
-//                 clearInterval(times);
-//                 isAllowCount.value = true;
-//                 timer.value = 60;
-//                 captchaTextRender.value = "发送验证码";
-//                 return;
-//               } else {
-//                 isAllowCount.value = false;
-//                 timer.value--;
-//                 captchaTextRender.value = timer.value + "后可重新发送";
-//               }
-//             }, 1000);
-//             try {
-//               const res = await UserControllerService.sendMailCodeUsingGet(
-//                   userInfo.email
-//               );
-//               if (res.code === 200) {
-//                 message.success("验证码发送成功");
-//               }
-//             } catch (e) {
-//               message.error("发送失败，" + (e as Error).message);
-//             }
-//           }
-//         }
-//       }
-//   );
-// };
-
-const handleSendCaptcha = async (email: string) => {
-
-  if (!isValidEmail(email)) {
-    // 邮箱格式不正确，进行错误处理
-    message.error("邮箱格式不正确");
-    return;
-  }
-
-  if (isAllowCount.value) {
-    // 允许计时
-    localStorage.setItem('captchaTimer', timer.value.toString());
-    console.log(localStorage.key(0))
-    const times = setInterval(() => {
-      if (timer.value === 0) {
-        clearInterval(times);
-        localStorage.removeItem('captchaTimer'); // 清除本地存储中的倒计时时间
-        isAllowCount.value = true;
-        timer.value = 60;
-        captchaTextRender.value = "发送验证码";
-        return;
-      } else {
-        isAllowCount.value = false;
-        timer.value--;
-        localStorage.setItem('captchaTimer', timer.value.toString());
-        captchaTextRender.value = timer.value + "后可重新发送";
-      }
-    }, 1000);
-    try {
-      const res = await Service.sendMailCodeUsingGet(email);
-      if (res.code === 200) {
-        message.success("验证码发送成功");
-      }
-    } catch (e) {
-      message.error("发送失败，" + (e as Error).message);
-    }
-  }
-};
-
-onMounted(() => {
-  // 在组件挂载时检查本地存储是否有倒计时的数据
-  const savedTimer = parseInt(localStorage.getItem('captchaTimer') || '');
-  if (savedTimer && !isNaN(savedTimer)) {
-    timer.value = savedTimer;
-  }
-})
-
-// 辅助函数，检查邮箱格式是否有效
-function isValidEmail(email: string) {
-  // 使用正则表达式检查邮箱格式
-  const regex = /^\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/;
-  console.log(regex.test(email));
-  return regex.test(email);
-}
-
-
-/**
- * 登录：处理提交请求
- * @param errors
- * @param values
- */
-const handleSubmit = async ({
-                              errors,
-                              values,
-                            }: {
-  errors: Record<string, ValidatedError> | undefined;
-  values: Record<string, any>;
-}) => {
-  if (loading.value) return;
-  if (!errors) {
-    setLoading(true);
-    let res;
-    if (!isEmailLogin.value) {
-      // 通过账号密码进行登录
-      try {
-        res = await Service.userLoginUsingPost(values);
-      } catch (err) {
-        //出现异常就return
-        message.error("登陆失败，请重试");
-        setLoading(false);
-        return;
-      }
-    } else {
-      // 通过邮箱进行登录
-      try {
-        const UserLoginByMailRequest = {
-          email: values.email,
-          emailCode: values.emailCode,
-        };
-        res = await Service.loginByMailUsingPost(
-            UserLoginByMailRequest
-        );
-      } catch (e) {
-        // 出现异常就return
-        message.error("登陆失败，请重试");
-        setLoading(false);
-        return;
-      }
-    }
-    // 登录成功，跳转到主页
-    if (res.code === 200) {
-      console.log(res)
-      // 拿到请求路径中的重定向路径，如果有的话，就跳转到携带的路径上如果没有，就跳转到个人页面
-      const toPath = router.currentRoute.value.fullPath.split("=");
-      await store.dispatch("user/getLoginUser");
-
-      // 跳转到首页
-      await router.push({
-        path: "/",
-        replace: true,
-      });
-      message.success("登陆成功");
-    } else {
-      message.error("登陆失败，" + res.message);
-    }
+    Object.assign(forgetPasswordForm, { email: "", emailCode: "", userPassword: "", checkPassword: "" });
+  } catch {
+    message.error("密码重置失败，请重试");
+  } finally {
     setLoading(false);
   }
 };
 
-/**
- * 注册按钮点击事件
- */
-const registerEvent = () => {
-  if (formStatus.value) {
-    //如果为真，表明当前为登录页面，需要切换到注册页面
-    formStatus.value = false;
-    loginFormRef?.value?.resetFields();
-  } else {
-    // 否则，进行注册操作
-    loginFormRef?.value?.validate(
-        async (errors: undefined | Record<string, ValidatedError>) => {
-          if (errors == void 0) {
-            setLoading(true);
-            // 表单验证通过
-            try {
-              const res = await Service.userRegisterUsingPost(
-                  userInfo
-              );
-              if (res.code === 200) {
-                message.success("注册成功");
-                loginFormRef?.value?.resetFields();
-                formStatus.value = true;
-              }
-            } catch (e) {
-              message.error("注册失败，" + (e as Error).message);
-            } finally {
-              setLoading(false);
-            }
-          }
-        }
-    );
+const cooldownKey = "soj:captcha:expiresAt";
+const readExpiry = () => Number(localStorage.getItem(cooldownKey)) || 0;
+const expiresAt = ref(readExpiry());
+const now = ref(Date.now());
+const remaining = computed(() => Math.max(0, Math.ceil((expiresAt.value - now.value) / 1000)));
+const sendingCode = ref(false);
+const isAllowCount = computed(() => !sendingCode.value && remaining.value === 0);
+const captchaTextRender = computed(() => remaining.value ? `${remaining.value} 秒后重发` : sendingCode.value ? "发送中" : "发送验证码");
+let clock: number | undefined;
+function syncCooldown() {
+  now.value = Date.now();
+  expiresAt.value = readExpiry();
+  if (remaining.value && clock === undefined) clock = window.setInterval(syncCooldown, 500);
+  else if (!remaining.value && clock !== undefined) {
+    window.clearInterval(clock);
+    clock = undefined;
+  }
+}
+onMounted(() => { syncCooldown(); window.addEventListener("storage", syncCooldown); });
+onUnmounted(() => { window.clearInterval(clock); window.removeEventListener("storage", syncCooldown); });
+
+const handleSendCaptcha = async (email: string, purpose: "login" | "register" | "reset") => {
+  syncCooldown();
+  if (!isAllowCount.value) return;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    message.error("请输入正确的邮箱");
+    return;
+  }
+  sendingCode.value = true;
+  try {
+    const res = await Service.sendMailCodeUsingGet(email.trim(), purpose);
+    if (res.code !== 200) {
+      message.error(res.message || "验证码发送失败");
+      return;
+    }
+    localStorage.setItem(cooldownKey, String(Date.now() + 60_000));
+    syncCooldown();
+    message.success("验证码发送成功");
+  } catch {
+    message.error("验证码发送失败，请重试");
+  } finally {
+    sendingCode.value = false;
+  }
+};
+
+function setFormMode(login: boolean) {
+  loginFormRef.value?.resetFields();
+  formStatus.value = login;
+}
+const handleSubmit = async ({ errors }: FormResult) => {
+  if (errors || loading.value) return;
+  setLoading(true);
+  try {
+    if (!formStatus.value) {
+      const res = await Service.userRegisterUsingPost(userInfo);
+      if (res.code !== 200) {
+        message.error(res.message || "注册失败");
+        return;
+      }
+      setFormMode(true);
+      message.success("注册成功");
+      return;
+    }
+    const res = isEmailLogin.value
+      ? await Service.loginByMailUsingPost({ email: userInfo.email, emailCode: userInfo.emailCode })
+      : await Service.userLoginUsingPost({ userAccount: userInfo.userAccount, userPassword: userInfo.userPassword });
+    if (res.code !== 200 || !res.data?.id) {
+      message.error(res.message || "登录失败");
+      return;
+    }
+    await userStore.getLoginUser(res);
+    const target = router.currentRoute.value.query.redirect;
+    const local = typeof target === "string" && target.startsWith("/") && !target.startsWith("//") && !target.includes("\\");
+    await router.replace(local ? target : "/");
+    message.success("登录成功");
+  } catch {
+    message.error(formStatus.value ? "登录失败，请重试" : "注册失败，请重试");
+  } finally {
+    setLoading(false);
   }
 };
 
@@ -684,200 +544,155 @@ const validConfirmPassword = (value: any, callback: any) => {
 const changeLoginMethod = () => {
   isEmailLogin.value = !isEmailLogin.value;
   //重置表单数据
-  loginFormRef?.value?.resetFields();
+  loginFormRef.value?.resetFields();
 };
 </script>
 
 <style lang="less" scoped>
 .login-form-wrapper {
   width: 100%;
-  max-width: 450px;
+  max-width: 420px;
   margin: 0 auto;
 }
 
 .form-card {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  border-radius: 24px;
-  padding: 40px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  animation: slideInUp 0.8s ease-out;
+  background: var(--soj-bg-surface);
+  border-radius: var(--soj-radius-lg);
+  padding: 32px 28px;
+  box-shadow: var(--soj-shadow-sm);
+  border: 1px solid var(--soj-border);
 }
 
 .form-header {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
 
 .form-logo {
-  margin-bottom: 20px;
-  
+  margin-bottom: 14px;
+
   img {
-    border-radius: 12px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border-radius: var(--soj-radius-md);
+    background: #0f172a;
+    padding: 4px;
   }
 }
 
 .form-title {
-  color: #1d2129;
-  font-size: 28px;
-    font-weight: 700;
-  margin: 0 0 8px 0;
-  background: linear-gradient(135deg, #165dff 0%, #4080ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--soj-ink-primary);
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 6px 0;
+  letter-spacing: -0.02em;
 }
 
 .form-subtitle {
-  color: #86909c;
-    font-size: 16px;
+  color: var(--soj-ink-secondary);
+  font-size: 14px;
   margin: 0;
   font-weight: 400;
 }
 
 .form-error-msg {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .form-section {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .form-input {
-  border-radius: 12px;
-  border: 2px solid #e5e6eb;
-  background: #fff;
-  transition: all 0.3s ease;
-  
-  &:hover {
-    border-color: #165dff;
-    box-shadow: 0 2px 8px rgba(22, 93, 255, 0.1);
-  }
-  
+  border-radius: var(--soj-radius-sm);
+  border: 1px solid var(--soj-border);
+  background-color: var(--soj-bg-subtle);
+  transition: border-color 0.15s ease;
+
+  &:hover,
   &:focus-within {
-    border-color: #165dff;
-    box-shadow: 0 4px 12px rgba(22, 93, 255, 0.2);
+    border-color: var(--soj-accent);
   }
-  
-  // 优化验证码按钮样式
+
   :deep(.arco-input-search-button) {
-    height: 44px !important;
-    border-radius: 0 10px 10px 0 !important;
-    border-left: none !important;
-    background: linear-gradient(135deg, #165dff 0%, #4080ff 100%) !important;
-    border-color: #165dff !important;
+    height: 38px !important;
+    border-radius: 0 var(--soj-radius-sm) var(--soj-radius-sm) 0 !important;
+    background: var(--soj-accent) !important;
+    border-color: var(--soj-accent) !important;
     color: #fff !important;
     font-weight: 500 !important;
-    transition: all 0.3s ease !important;
-    
+
     &:hover {
-      background: linear-gradient(135deg, #4080ff 0%, #165dff 100%) !important;
-      transform: translateY(-1px) !important;
-      box-shadow: 0 4px 12px rgba(22, 93, 255, 0.3) !important;
+      background: var(--soj-accent-hover) !important;
     }
-    
+
     &:disabled {
-      background: #f2f3f5 !important;
-      border-color: #e5e6eb !important;
-      color: #c9cdd4 !important;
-      transform: none !important;
-      box-shadow: none !important;
+      background: var(--soj-bg-subtle) !important;
+      border-color: var(--soj-border) !important;
+      color: var(--soj-ink-muted) !important;
     }
-  }
-  
-  // 优化搜索框容器样式
-  :deep(.arco-input-search) {
-    border-radius: 12px !important;
-    overflow: hidden !important;
   }
 }
 
 .input-icon {
-  color: #86909c;
-  font-size: 16px;
+  color: var(--soj-ink-muted);
+  font-size: 15px;
 }
 
 .form-actions {
-    display: flex;
+  display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .login-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .register-actions {
-    display: flex;
-    justify-content: center;
-  margin-bottom: 8px;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
 }
 
 .action-link {
-  color: #165dff;
+  color: var(--soj-accent);
+  font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  transition: all 0.3s ease;
-  
+
   &:hover {
-    color: #4080ff;
+    color: var(--soj-accent-hover);
     text-decoration: underline;
   }
 }
 
 .submit-btn {
-  background: linear-gradient(135deg, #165dff 0%, #4080ff 100%);
+  background: var(--soj-accent);
   border: none;
-  border-radius: 12px;
+  border-radius: var(--soj-radius-sm);
   font-weight: 600;
-  height: 48px;
-  transition: all 0.3s ease;
-  
+  height: 42px;
+  color: #fff;
+
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(22, 93, 255, 0.3);
-  }
-  
-  &:active {
-    transform: translateY(0);
+    background: var(--soj-accent-hover);
   }
 }
 
 .register-btn {
-  border-radius: 12px;
-  font-weight: 600;
-  height: 48px;
-  border: 2px solid #e5e6eb;
-  color: #1d2129;
-  transition: all 0.3s ease;
-  
-  &:hover {
-    border-color: #165dff;
-    color: #165dff;
-    background: rgba(22, 93, 255, 0.05);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(22, 93, 255, 0.1);
-  }
-}
+  border-radius: var(--soj-radius-sm);
+  font-weight: 500;
+  height: 42px;
+  border: 1px solid var(--soj-border-strong);
+  background: transparent;
+  color: var(--soj-ink-primary);
 
-// 忘记密码模态框样式
-.forget-password-modal {
-  --modal-bg: rgba(255, 255, 255, 0.95);
-  --modal-border: rgba(0, 0, 0, 0.1);
-  --input-bg: #fff;
-  --input-border: #e5e6eb;
-  --input-color: #1d2129;
-  --placeholder-color: #c9cdd4;
-  --icon-color: #86909c;
-  
-  .arco-modal {
-    border-radius: 16px;
-    overflow: hidden;
+  &:hover {
+    border-color: var(--soj-accent);
+    color: var(--soj-accent);
+    background: var(--soj-accent-soft);
   }
 }
 
@@ -886,11 +701,11 @@ const changeLoginMethod = () => {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--soj-ink-primary);
 }
 
 .modal-icon {
-  color: #165dff;
+  color: var(--soj-accent);
   font-size: 18px;
 }
 
@@ -899,7 +714,7 @@ const changeLoginMethod = () => {
 }
 
 .modal-actions {
-  margin-top: 24px;
+  margin-top: 20px;
 }
 
 // 动画效果

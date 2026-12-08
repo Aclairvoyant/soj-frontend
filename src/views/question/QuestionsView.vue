@@ -1,91 +1,71 @@
 <template>
-  <div class="questions-view">
-    <!-- 页面头部 -->
-    <!-- <div class="page-header">
-      <div class="header-content">
-        <div class="title-section">
-          <a-typography-title :heading="2" class="page-title">
-            <icon-code class="title-icon" />
-            题目列表
-          </a-typography-title>
-          <a-typography-text class="subtitle">探索和挑战各种编程题目</a-typography-text>
+  <div class="soj-page">
+    <div class="soj-container">
+      <!-- Page Header -->
+      <div class="page-header">
+        <div class="header-left">
+          <h1 class="page-title">题库</h1>
+          <span class="total-badge tabular-nums">共 {{ total }} 题</span>
         </div>
-        <div class="header-stats">
-          <div class="stat-item">
-            <div class="stat-number">{{ total }}</div>
-            <div class="stat-label">总题目数</div>
-          </div>
-        </div>
+        <p class="page-subtitle">按难度与标签筛选算法题目，点击题目标题直接进入在线编程环境</p>
       </div>
-    </div> -->
 
-    <!-- 搜索区域 -->
-    <div class="search-section">
-      <a-card class="search-card" :bordered="false">
-        <a-form :model="searchParams" layout="inline" class="search-form">
-          <a-form-item field="title" label="题目名称" class="search-item">
-            <a-input
-              v-model="searchParams.title"
-              placeholder="请输入题目名称"
-              size="large"
-              class="search-input"
+      <!-- Compact Single-Row Filter Bar + Table inside Unified Surface -->
+      <div class="soj-surface table-shell">
+        <div class="filter-toolbar">
+          <a-input
+            v-model="searchParams.title"
+            placeholder="搜索题目名称..."
+            allow-clear
+            class="search-input"
+            @press-enter="doSubmit"
+            @clear="doSubmit"
+          >
+            <template #prefix>
+              <icon-search />
+            </template>
+          </a-input>
+
+          <!-- Difficulty Filter Pills -->
+          <div class="difficulty-group" role="group" aria-label="难度筛选">
+            <button
+              v-for="diff in difficultyOptions"
+              :key="diff.value"
+              type="button"
+              class="diff-pill"
+              :class="[diff.tone, { active: selectedDifficulty === diff.value }]"
+              @click="selectDifficulty(diff.value)"
             >
-              <template #prefix>
-                <icon-search />
-              </template>
-            </a-input>
-          </a-form-item>
-          <a-form-item field="tags" label="标签筛选" class="search-item">
-            <a-input-tag
-              v-model="searchParams.tags"
-              placeholder="请输入标签"
-              size="large"
-              class="tag-input"
-            />
-          </a-form-item>
-          <a-form-item class="search-actions">
-            <a-space>
-              <a-button
-                type="primary"
-                size="large"
-                @click="doSubmit"
-                class="search-btn"
-              >
-                <template #icon>
-                  <icon-search />
-                </template>
-                搜索
-              </a-button>
-              <a-button
-                size="large"
-                @click="resetSearch"
-                class="reset-btn"
-              >
-                <template #icon>
-                  <icon-refresh />
-                </template>
-                重置
-              </a-button>
-            </a-space>
-          </a-form-item>
-        </a-form>
-      </a-card>
-    </div>
-
-    <!-- 题目列表 -->
-    <div class="table-section">
-      <a-card class="table-card" :bordered="false">
-        <template #title>
-          <div class="card-title">
-            <icon-list class="card-icon" />
-            <span>题目列表</span>
-            <a-tag color="blue" class="count-tag">{{ dataList.length }} 题</a-tag>
+              {{ diff.label }}
+            </button>
           </div>
-        </template>
+
+          <a-input-tag
+            v-model="customTags"
+            placeholder="输入标签回车筛选"
+            allow-clear
+            class="tag-filter"
+            @change="doSubmit"
+          />
+
+          <div class="toolbar-actions">
+            <a-button type="primary" @click="doSubmit">
+              <template #icon><icon-search /></template>
+              搜索
+            </a-button>
+            <a-button @click="resetSearch">
+              <template #icon><icon-refresh /></template>
+              重置
+            </a-button>
+          </div>
+        </div>
+
+        <!-- Problems Table -->
         <a-table
-          :ref="tableRef"
           :columns="columns"
           :data="dataList"
+          :loading="loading"
+          :bordered="false"
           :pagination="{
             showTotal: true,
             pageSize: searchParams.pageSize,
@@ -93,519 +73,501 @@
             total,
             showJumper: true,
             showPageSize: true,
+            pageSizeOptions: [10, 20],
           }"
-          @page-change="onPageChange"
           class="questions-table"
-          :row-class="getRowClass"
-          :loading="loading"
+          @page-change="onPageChange"
+          @page-size-change="onPageSizeChange"
         >
-          <!-- 题号 -->
+          <!-- #ID -->
           <template #id="{ record }">
-            <div class="question-id">
-              <span class="id-number">#{{ record.id }}</span>
-            </div>
+            <span class="id-cell font-mono tabular-nums">#{{ record.id }}</span>
           </template>
 
-          <!-- 题目名称 -->
+          <!-- Clickable Title -->
           <template #title="{ record }">
-            <div class="question-title">
-              <span class="title-text">{{ record.title }}</span>
-            </div>
+            <button
+              type="button"
+              class="title-link"
+              @click="toQuestionPage(record)"
+            >
+              {{ record.title }}
+            </button>
           </template>
 
-          <!-- 标签 -->
+          <!-- Difficulty + Subtle Topic Tags -->
           <template #tags="{ record }">
-            <a-space wrap class="tags-container">
-              <a-tag
-                v-for="(tag, index) of record.tags"
-                :key="index"
-                size="medium"
-                :color="getTagStyleColor(tag)"
-                class="difficulty-tag"
+            <div class="tags-cell">
+              <span
+                v-if="extractDifficulty(record.tags)"
+                class="diff-badge"
+                :class="getDifficultyClass(extractDifficulty(record.tags))"
+              >
+                {{ extractDifficulty(record.tags) }}
+              </span>
+              <span
+                v-for="(tag, idx) in extractTopicTags(record.tags)"
+                :key="idx"
+                class="topic-chip"
               >
                 {{ tag }}
-              </a-tag>
-            </a-space>
+              </span>
+            </div>
           </template>
 
-          <!-- 通过率 -->
+          <!-- Micro Progress Bar + Tabular-Nums Acceptance Rate -->
           <template #acceptedRate="{ record }">
-            <div class="acceptance-rate">
-              <a-statistic
-                :value="(record.submitNum ? record.acceptedNum / record.submitNum : 0) * 100"
-                :precision="1"
-                :value-style="{ color: getAcceptanceColor(record) }"
-                class="rate-statistic"
-              >
-                <template #suffix>%</template>
-              </a-statistic>
-              <div class="rate-detail">
-                {{ `(${record.acceptedNum}/${record.submitNum})` }}
+            <div class="rate-cell">
+              <div class="rate-top tabular-nums">
+                <span class="rate-pct">{{ getAcceptancePercent(record).toFixed(1) }}%</span>
+                <span class="rate-ratio">
+                  {{ record.acceptedNum || 0 }}/{{ record.submitNum || 0 }}
+                </span>
+              </div>
+              <div class="rate-bar-track">
+                <div
+                  class="rate-bar-fill"
+                  :class="getRateTone(record)"
+                  :style="{ width: `${Math.min(100, getAcceptancePercent(record))}%` }"
+                />
               </div>
             </div>
           </template>
 
-          <!-- 创建时间 -->
+          <!-- Created At -->
           <template #createTime="{ record }">
-            <div class="create-time">
-              {{ moment(record.createTime).format("YYYY-MM-DD") }}
-            </div>
+            <span class="date-cell tabular-nums">
+              {{ record.createTime ? dayjs(record.createTime).format("YYYY-MM-DD") : "-" }}
+            </span>
           </template>
 
-          <!-- 操作 -->
+          <!-- Action -->
           <template #optional="{ record }">
-            <a-space>
-              <a-button
-                type="primary"
-                size="small"
-                @click="toQuestionPage(record)"
-                class="solve-btn"
-              >
-                <template #icon>
-                  <icon-play-arrow />
-                </template>
-                去做题
-              </a-button>
-            </a-space>
+            <a-button
+              type="primary"
+              size="small"
+              @click="toQuestionPage(record)"
+            >
+              <template #icon><icon-play-arrow /></template>
+              做题
+            </a-button>
           </template>
         </a-table>
-      </a-card>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watchEffect } from "vue";
-import message from "@arco-design/web-vue/es/message";
-import * as querystring from "querystring";
+import { onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import moment from "moment";
-import {Question, Service} from "../../../generated";
+import message from "@arco-design/web-vue/es/message";
+import {
+  IconPlayArrow,
+  IconRefresh,
+  IconSearch,
+} from "@arco-design/web-vue/es/icon";
+import dayjs from "@/utils/dayjs";
+import { Service, type QuestionVO } from "../../../generated";
 
-const tableRef = ref();
+const router = useRouter();
 const loading = ref(false);
-
-const dataList = ref([]);
+const dataList = ref<QuestionVO[]>([]);
 const total = ref(0);
+
+const selectedDifficulty = ref<string>("");
+const customTags = ref<string[]>([]);
+
 const searchParams = ref({
   title: "",
-  tags: [],
-  pageSize: 10,
+  pageSize: 15,
   current: 1,
 });
 
-type TagStyle = {
-  text: string;
-  color: string;
-};
+const difficultyOptions = [
+  { label: "全部", value: "", tone: "all" },
+  { label: "简单", value: "简单", tone: "easy" },
+  { label: "中等", value: "中等", tone: "medium" },
+  { label: "困难", value: "困难", tone: "hard" },
+];
 
-const tagsObjList: { [key: string]: TagStyle } = {
-  default: { text: "default", color: "#168cff" },
-  简单: { text: "简单", color: "#0fc6c2" },
-  中等: { text: "中等", color: "#ffb400" },
-  困难: { text: "困难", color: "#f53f3f" },
-};
+const columns = [
+  {
+    title: "题号",
+    slotName: "id",
+    width: 100,
+    align: "left" as const,
+  },
+  {
+    title: "题目名称",
+    slotName: "title",
+    minWidth: 220,
+    align: "left" as const,
+  },
+  {
+    title: "难度与标签",
+    slotName: "tags",
+    minWidth: 200,
+    align: "left" as const,
+  },
+  {
+    title: "通过率",
+    slotName: "acceptedRate",
+    width: 160,
+    align: "left" as const,
+  },
+  {
+    title: "发布日期",
+    slotName: "createTime",
+    width: 120,
+    align: "left" as const,
+  },
+  {
+    title: "操作",
+    slotName: "optional",
+    width: 100,
+    align: "right" as const,
+  },
+];
 
-const getTagStyleColor = (tag: string): string => {
-  if (tag === "" || tag === undefined || tagsObjList[tag] === undefined) {
-    return tagsObjList["default"].color;
+const buildTagsPayload = (): string[] => {
+  const merged = new Set<string>();
+  if (selectedDifficulty.value) {
+    merged.add(selectedDifficulty.value);
   }
-  return tagsObjList[tag].color;
+  for (const tag of customTags.value) {
+    const clean = tag.trim();
+    if (clean) merged.add(clean);
+  }
+  return Array.from(merged);
 };
-
 
 const loadData = async () => {
   loading.value = true;
   try {
-    const res = await Service.listQuestionVoByPageUsingPost(searchParams.value);
+    const res = await Service.listQuestionVoByPageUsingPost({
+      title: searchParams.value.title || undefined,
+      tags: buildTagsPayload(),
+      pageSize: searchParams.value.pageSize,
+      current: searchParams.value.current,
+    });
     if (res.code === 200) {
       dataList.value = res.data?.records ?? [];
-      total.value = res.data?.total ?? 0;
+      total.value = Number(res.data?.total ?? 0);
     } else {
-      message.error("加载失败，" + res.message);
+      message.error("加载题目列表失败：" + (res.message || ""));
     }
-  } catch (error) {
-    message.error("加载失败");
+  } catch {
+    message.error("加载题目列表失败，请稍后重试");
   } finally {
     loading.value = false;
   }
 };
 
-/**
- * 监听 searchParams 变量，改变时触发页面的重新加载
- */
-watchEffect(() => {
+const selectDifficulty = (diff: string) => {
+  selectedDifficulty.value = diff;
+  searchParams.value.current = 1;
   loadData();
-});
-
-/**
- * 页面加载时，请求数据
- */
-onMounted(() => {
-  loadData();
-});
-
-// {id: "1", title: "A+ D", content: "新的题目内容", tags: "["二叉树"]", answer: "新的答案", submitNum: 0,…}
-
-const columns = [
-  {
-    title: "题号",
-    dataIndex: "id",
-    align: "left",
-  },
-  {
-    title: "题目名称",
-    dataIndex: "title",
-    align: "left",
-  },
-  {
-    title: "标签",
-    slotName: "tags",
-    align: "left",
-  },
-  {
-    title: "通过率",
-    slotName: "acceptedRate",
-    align: "left",
-  },
-  {
-    title: "创建时间",
-    slotName: "createTime",
-    align: "left",
-  },
-  {
-    slotName: "optional",
-    align: "left",
-  },
-];
-
-const onPageChange = (page: number) => {
-  searchParams.value = {
-    ...searchParams.value,
-    current: page,
-  };
 };
 
-const router = useRouter();
-
-/**
- * 跳转到做题页面
- * @param question
- */
-const toQuestionPage = (question: Question) => {
-  router.push({
-    path: `/view/question/${question.id}`,
-  });
-};
-
-/**
- * 确认搜索，重新加载数据
- */
 const doSubmit = () => {
-  // 这里需要重置搜索页号
-  searchParams.value = {
-    ...searchParams.value,
-    current: 1,
-  };
-};
-
-const getRowClass = (record: Question) => {
-  return 'table-row';
-};
-
-const getAcceptanceColor = (record: Question) => {
-  const rate = record.submitNum ? ((record.acceptedNum || 0) / record.submitNum) * 100 : 0;
-  if (rate >= 80) return '#00b42a';
-  if (rate >= 60) return '#ff7d00';
-  if (rate >= 40) return '#ffb400';
-  return '#f53f3f';
+  searchParams.value.current = 1;
+  loadData();
 };
 
 const resetSearch = () => {
-  searchParams.value = {
-    title: "",
-    tags: [],
-    pageSize: 10,
-    current: 1,
-  };
+  searchParams.value.title = "";
+  searchParams.value.current = 1;
+  selectedDifficulty.value = "";
+  customTags.value = [];
+  loadData();
 };
+
+const onPageChange = (page: number) => {
+  searchParams.value.current = page;
+  loadData();
+};
+
+const onPageSizeChange = (size: number) => {
+  searchParams.value.pageSize = size;
+  searchParams.value.current = 1;
+  loadData();
+};
+
+const toQuestionPage = (question: QuestionVO) => {
+  if (!question.id) return;
+  router.push({ path: `/view/question/${question.id}` });
+};
+
+const extractDifficulty = (tags?: string[]) => {
+  if (!Array.isArray(tags)) return "";
+  return tags.find((t) => t === "简单" || t === "中等" || t === "困难") || "";
+};
+
+const extractTopicTags = (tags?: string[]) => {
+  if (!Array.isArray(tags)) return [];
+  return tags.filter((t) => t !== "简单" && t !== "中等" && t !== "困难");
+};
+
+const getDifficultyClass = (diff: string) => {
+  if (diff === "简单") return "diff-easy";
+  if (diff === "中等") return "diff-medium";
+  if (diff === "困难") return "diff-hard";
+  return "";
+};
+
+const getAcceptancePercent = (record: QuestionVO) => {
+  const submit = record.submitNum || 0;
+  const accepted = record.acceptedNum || 0;
+  if (submit <= 0) return 0;
+  return (accepted / submit) * 100;
+};
+
+const getRateTone = (record: QuestionVO) => {
+  const pct = getAcceptancePercent(record);
+  if (pct >= 60) return "tone-high";
+  if (pct >= 30) return "tone-mid";
+  return "tone-low";
+};
+
+onMounted(() => {
+  loadData();
+});
 </script>
 
-<style scoped>
-.questions-view {
-  width: 100%;
-  margin: 0;
-  padding: 24px;
-  min-height: 100vh;
-  background: #f8fafc;
-  box-sizing: border-box;
-}
-
+<style lang="less" scoped>
 .page-header {
-  background: #fff;
-  padding: 32px;
-  border-radius: 20px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
-.header-content {
+.header-left {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.title-section {
-  display: flex;
-  flex-direction: column;
+  gap: 10px;
 }
 
 .page-title {
-  margin: 0 !important;
-  color: #1d2129;
-  display: flex;
-  align-items: center;
-}
-
-.title-icon {
-  margin-right: 12px;
-  color: #165dff;
-  font-size: 24px;
-}
-
-.subtitle {
-  margin-top: 8px;
-  color: #86909c;
-  font-size: 14px;
-}
-
-.header-stats {
-  display: flex;
-  gap: 24px;
-}
-
-.stat-item {
-  text-align: center;
-  padding: 16px 24px;
-  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  border-radius: 12px;
-  border: 1px solid rgba(22, 93, 255, 0.1);
-}
-
-.stat-number {
-  font-size: 24px;
+  margin: 0;
+  font-size: 22px;
   font-weight: 700;
-  color: #165dff;
-  line-height: 1;
+  color: var(--soj-ink-primary);
+  letter-spacing: -0.02em;
 }
 
-.stat-label {
-  margin-top: 4px;
-  color: #86909c;
+.total-badge {
   font-size: 12px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: var(--soj-accent-soft);
+  color: var(--soj-accent);
 }
 
-.search-section {
-  margin-bottom: 24px;
+.page-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--soj-ink-muted);
 }
 
-.search-card {
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e5e7eb;
+.table-shell {
+  overflow: hidden;
 }
 
-.search-form {
+.filter-toolbar {
   display: flex;
   align-items: center;
-  gap: 16px;
   flex-wrap: wrap;
-}
-
-.search-item {
-  margin-bottom: 0;
-  flex: 1;
-  min-width: 200px;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--soj-border);
+  background-color: var(--soj-bg-surface);
 }
 
 .search-input {
-  border-radius: 6px;
+  width: 240px;
 }
 
-.tag-input {
-  border-radius: 6px;
+.difficulty-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--soj-radius-sm);
+  background-color: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
 }
 
-.search-actions {
-  margin-bottom: 0;
-}
-
-.search-btn {
-  background: #165dff;
+.diff-pill {
+  height: 28px;
+  padding: 0 11px;
   border: none;
-  border-radius: 6px;
-  padding: 8px 20px;
-  font-weight: 500;
-}
-
-.search-btn:hover {
-  background: #4080ff;
-}
-
-.reset-btn {
-  border-radius: 6px;
-  padding: 8px 20px;
-  border: 1px solid #d9d9d9;
-}
-
-.reset-btn:hover {
-  border-color: #165dff;
-  color: #165dff;
-}
-
-.table-section {
-  margin-bottom: 24px;
-}
-
-.table-card {
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  border: 1px solid #e5e7eb;
-}
-
-.card-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 20px 24px;
-  border-bottom: 1px solid #f2f3f5;
-  background: #fafbfc;
-}
-
-.card-icon {
-  color: #165dff;
-  font-size: 18px;
-}
-
-.count-tag {
-  margin-left: auto;
-  border-radius: 6px;
-  font-weight: 500;
-}
-
-.questions-table {
-  border-radius: 0;
-}
-
-.table-row {
-  transition: background-color 0.2s ease;
-}
-
-.table-row:hover {
-  background: #f7f8fa !important;
-}
-
-.question-id {
-  display: flex;
-  align-items: center;
-}
-
-.id-number {
-  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
-  font-weight: 600;
-  color: #165dff;
-  background: rgba(22, 93, 255, 0.1);
-  padding: 4px 8px;
   border-radius: 4px;
-  font-size: 12px;
+  background: transparent;
+  color: var(--soj-ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    color: var(--soj-ink-primary);
+  }
+
+  &.active {
+    background-color: var(--soj-bg-surface);
+    color: var(--soj-ink-primary);
+    font-weight: 600;
+    box-shadow: var(--soj-shadow-sm);
+
+    &.easy {
+      color: var(--soj-ac);
+    }
+
+    &.medium {
+      color: var(--soj-tle);
+    }
+
+    &.hard {
+      color: var(--soj-wa);
+    }
+  }
 }
 
-.question-title {
+.tag-filter {
+  width: 200px;
+}
+
+.toolbar-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
-.title-text {
-  font-weight: 500;
-  color: #1d2129;
-  transition: color 0.3s ease;
+.id-cell {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soj-ink-muted);
 }
 
-.table-row:hover .title-text {
-  color: #165dff;
+.title-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--soj-ink-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--soj-accent);
+  }
 }
 
-.tags-container {
+.tags-cell {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 
-.difficulty-tag {
-  border-radius: 6px;
-  font-weight: 500;
+.diff-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+
+  &.diff-easy {
+    color: var(--soj-ac);
+    background-color: var(--soj-ac-bg);
+  }
+
+  &.diff-medium {
+    color: var(--soj-tle);
+    background-color: var(--soj-tle-bg);
+  }
+
+  &.diff-hard {
+    color: var(--soj-wa);
+    background-color: var(--soj-wa-bg);
+  }
+}
+
+.topic-chip {
   font-size: 12px;
+  color: var(--soj-ink-secondary);
+  background-color: var(--soj-bg-subtle);
+  border: 1px solid var(--soj-border);
+  padding: 1px 7px;
+  border-radius: 4px;
 }
 
-.acceptance-rate {
+.rate-cell {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 4px;
+  max-width: 130px;
 }
 
-.rate-statistic {
+.rate-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rate-pct {
+  font-size: 13px;
   font-weight: 600;
+  color: var(--soj-ink-primary);
 }
 
-.rate-detail {
-  font-size: 12px;
-  color: #86909c;
+.rate-ratio {
+  font-size: 11px;
+  color: var(--soj-ink-muted);
 }
 
-.create-time {
-  color: #86909c;
-  font-size: 14px;
+.rate-bar-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--soj-bg-subtle);
+  overflow: hidden;
 }
 
-.solve-btn {
-  background: #00b42a;
-  border: none;
-  border-radius: 6px;
-  padding: 6px 12px;
-  font-weight: 500;
+.rate-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.25s ease;
+
+  &.tone-high {
+    background-color: var(--soj-ac);
+  }
+
+  &.tone-mid {
+    background-color: var(--soj-tle);
+  }
+
+  &.tone-low {
+    background-color: var(--soj-wa);
+  }
 }
 
-.solve-btn:hover {
-  background: #23c343;
+.date-cell {
+  font-size: 13px;
+  color: var(--soj-ink-muted);
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
-  .questions-view {
-    padding: 16px;
+  .search-input,
+  .tag-filter {
+    width: 100%;
   }
 
-  .header-content {
-    flex-direction: column;
-    gap: 16px;
-    align-items: flex-start;
-  }
-
-  .search-form {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .search-item {
-    min-width: auto;
-  }
-
-  .search-actions {
-    display: flex;
-    justify-content: center;
+  .toolbar-actions {
+    margin-left: 0;
+    width: 100%;
   }
 }
 </style>

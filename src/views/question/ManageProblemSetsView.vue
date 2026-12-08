@@ -103,7 +103,7 @@
           :columns="columns" 
           :data="filteredProblemSets" 
           row-key="id" 
-          :pagination="false" 
+          :pagination="{ pageSize: 20, showTotal: true }"
           class="problem-set-table" 
           :loading="loading"
           :row-class="getRowClass"
@@ -141,7 +141,7 @@
       @cancel="closeEdit" 
       ok-text="保存" 
       cancel-text="取消" 
-      @ok="saveSet" 
+      :on-before-ok="saveSet"
       width="600px"
       class="edit-modal"
     >
@@ -200,7 +200,7 @@
             <a-button 
               type="outline" 
               size="medium" 
-              @click="showQuestionSelector = true"
+              @click="openQuestionSelector"
               class="add-question-btn"
             >
               <template #icon>
@@ -224,13 +224,6 @@
       width="500px"
       class="selector-modal"
     >
-      <div v-if="!editSet.id" class="new-mode-tip">
-        <a-alert type="info" show-icon>
-          <template #message>
-            新建模式下，选择的题目将在保存题单时一起提交到数据库
-          </template>
-        </a-alert>
-      </div>
       <div class="question-selector-container">
         <a-checkbox-group v-model="selectedQuestionIds" class="checkbox-group">
           <a-list :data="allQuestions" size="small" class="selector-list">
@@ -255,16 +248,18 @@
             </template>
           </a-list>
         </a-checkbox-group>
+        <a-pagination v-if="questionTotal > 10" :current="questionPage" :page-size="10" :total="questionTotal" @change="fetchQuestions" />
       </div>
     </a-modal>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, computed, watch } from 'vue';
+import { Message } from '@arco-design/web-vue';
 import { Service } from '../../../generated';
-import store from '@/store';
-import moment from 'moment';
+import { useUserStore } from '@/stores';
+import dayjs from '@/utils/dayjs';
 
 interface QuestionVO {
   id: number;
@@ -298,6 +293,11 @@ interface ProblemSet {
 }
 
 const allQuestions = ref<QuestionVO[]>([]);
+const questionPage = ref(1);
+const questionTotal = ref(0);
+const questionCache = new Map<number, QuestionVO>();
+let questionListVersion = 0;
+let setListVersion = 0;
 const problemSets = ref<ProblemSet[]>([]);
 const showEdit = ref(false);
 const editSet = ref<ProblemSet>({ id: undefined, name: '', description: '', isPublic: 1, questionVOList: [] });
@@ -312,13 +312,14 @@ const columns = [
   { title: '题目数量', dataIndex: 'questionVOList', render: ({ record }: any) => record.questionVOList?.length || 0 },
   { title: '是否公开', dataIndex: 'isPublic', render: ({ record }: any) => record.isPublic === 1 ? '公开' : '私有' },
   { title: '是否官方', dataIndex: 'isOfficial', render: ({ record }: any) => record.isOfficial === 1 ? '官方' : '用户' },
-  { title: '创建时间', dataIndex: 'createTime', render: ({ record }: any) => record.createTime ? moment(record.createTime).format("YYYY-MM-DD HH:mm:ss") : '' },
-  { title: '更新时间', dataIndex: 'updateTime', render: ({ record }: any) => record.updateTime ? moment(record.updateTime).format('YYYY-MM-DD HH:mm:ss') : '' },
+  { title: '创建时间', dataIndex: 'createTime', render: ({ record }: any) => record.createTime ? dayjs(record.createTime).format("YYYY-MM-DD HH:mm:ss") : '' },
+  { title: '更新时间', dataIndex: 'updateTime', render: ({ record }: any) => record.updateTime ? dayjs(record.updateTime).format('YYYY-MM-DD HH:mm:ss') : '' },
   { title: '创建者', dataIndex: 'userVO', render: ({ record }: any) => record.userVO?.userName },
   { title: '操作', slotName: 'operations' },
 ];
 
-const user = computed(() => store.state.user?.loginUser);
+const userStore = useUserStore();
+const user = computed(() => userStore.loginUser);
 const userId = computed(() => user.value?.id); // 响应式获取用户ID
 
 // 筛选后的题单列表
@@ -370,6 +371,7 @@ function getFilterText(type: string): string {
 
 // 获取题单列表
 const fetchProblemSets = async () => {
+  const version = ++setListVersion;
   // 添加用户状态检查
   if (!userId.value) {
     console.error('用户未登录');
@@ -378,32 +380,39 @@ const fetchProblemSets = async () => {
   
   loading.value = true;
   try {
-    const res = await Service.listProblemSetVoByPageUsingPost({
-      current: 1,
-      pageSize: 20,
-      userId: userId.value // 使用 userId.value
-    });
-    if (res.code === 200 && res.data) {
-      problemSets.value = res.data.records || [];
+    const rows: ProblemSet[] = [];
+    for (let page = 1; ; page++) {
+      const res = await Service.listProblemSetVoByPageUsingPost({ current: page, pageSize: 20, userId: userId.value });
+      if (version !== setListVersion) return;
+      if (res.code !== 200 || !res.data) throw new Error(res.message);
+      const batch = res.data.records || [];
+      rows.push(...batch);
+      if (!batch.length || rows.length >= Number(res.data.total)) break;
     }
+    problemSets.value = rows;
     //console.log(res.data.records);
     
   } catch (error) {
     console.error('获取题单列表失败:', error);
   } finally {
-    loading.value = false;
+    if (version === setListVersion) loading.value = false;
   }
 };
 
 // 获取所有题目
-const fetchAllQuestions = async () => {
+const fetchQuestions = async (page = 1) => {
+  const version = ++questionListVersion;
   try {
     const res = await Service.listQuestionVoByPageUsingPost({
-      current: 1,
+      current: page,
       pageSize: 10,
     });
+    if (version !== questionListVersion) return;
     if (res.code === 200 && res.data) {
       allQuestions.value = res.data.records || [];
+      questionPage.value = page;
+      questionTotal.value = Number(res.data.total || 0);
+      allQuestions.value.forEach(q => questionCache.set(q.id, q));
     }
       // console.log(res.data.records);
       // console.log("==================");
@@ -416,11 +425,12 @@ const fetchAllQuestions = async () => {
 watch(userId, (newVal) => {
   if (newVal) {
     fetchProblemSets();
-    fetchAllQuestions();
   }
 }, { immediate: true }); // 立即执行一次
 
+let originalMembers = new Set<number>();
 function openEdit(set?: ProblemSet) {
+  originalMembers = new Set((set?.questionVOList ?? []).map(q => q.id));
   if (set) {
     editSet.value = { ...set, questionVOList: [...set.questionVOList] };
   } else {
@@ -440,26 +450,41 @@ function closeQuestionSelector() {
   selectedQuestionIds.value = [];
 }
 
+function openQuestionSelector() {
+  selectedQuestionIds.value = [];
+  allQuestions.value = [];
+  questionCache.clear();
+  questionPage.value = 1;
+  questionTotal.value = 0;
+  showQuestionSelector.value = true;
+  void fetchQuestions();
+}
+
 async function saveSet() {
   if (!editSet.value.name) {
-    alert('题单名称不能为空');
-    return;
+    Message.warning('题单名称不能为空');
+    return false;
   }
   
   try {
     if (editSet.value.id) {
-      // 编辑题单
+      const members = new Set(editSet.value.questionVOList.map(q => q.id));
+      const added = [...members].filter(id => !originalMembers.has(id));
+      const removed = [...originalMembers].filter(id => !members.has(id));
       const res = await Service.updateProblemSetUsingPost({
         id: editSet.value.id,
         name: editSet.value.name,
         description: editSet.value.description,
         isPublic: editSet.value.isPublic,
-        questionIdList: editSet.value.questionVOList.map(q => q.id),
+        ...(added.length ? { addQuestionIds: added } : {}),
+        ...(removed.length ? { removeQuestionIds: removed } : {}),
       });
       if (res.code === 200) {
         await fetchProblemSets();
         closeEdit();
+        return true;
       }
+      Message.error(res.message || '保存失败');
     } else {
       // 新建题单
       const res = await Service.addProblemSetUsingPost({
@@ -471,11 +496,15 @@ async function saveSet() {
       if (res.code === 200) {
         await fetchProblemSets();
         closeEdit();
+        return true;
       }
+      Message.error(res.message || '保存失败');
     }
   } catch (error) {
     console.error('保存题单失败:', error);
+    Message.error('保存题单失败，请重试');
   }
+  return false;
 }
 
 async function removeSet(id?: number) {
@@ -490,47 +519,16 @@ async function removeSet(id?: number) {
   }
 }
 
-async function removeQuestion(questionId: number) {
-  try {
-    // 如果是编辑模式，调用API从数据库移除
-    if (editSet.value.id) {
-      const res = await Service.removeQuestionFromSetUsingPost(questionId, editSet.value.id);
-      if (res.code === 200) {
-        editSet.value.questionVOList = editSet.value.questionVOList.filter(q => q.id !== questionId);
-      }
-    } else {
-      // 如果是新建模式，直接从本地列表移除
-      editSet.value.questionVOList = editSet.value.questionVOList.filter(q => q.id !== questionId);
-    }
-  } catch (error) {
-    console.error('移除题目失败:', error);
-  }
+function removeQuestion(questionId: number) {
+  editSet.value.questionVOList = editSet.value.questionVOList.filter(q => q.id !== questionId);
 }
 
-async function addSelectedQuestions() {
-  try {
-    for (const questionId of selectedQuestionIds.value) {
-      if (!editSet.value.questionVOList.some(q => q.id === questionId)) {
-        const question = allQuestions.value.find(q => q.id === questionId);
-        if (question) {
-          // 如果是新建模式，直接添加到本地列表
-          if (!editSet.value.id) {
-            editSet.value.questionVOList.push(question);
-          } else {
-            // 如果是编辑模式，调用API添加到数据库
-            const res = await Service.addQuestionToSetUsingPost(questionId, editSet.value.id, editSet.value.questionVOList.length);
-            if (res.code === 200) {
-              editSet.value.questionVOList.push(question);
-            }
-          }
-        }
-      }
-    }
-    selectedQuestionIds.value = [];
-    showQuestionSelector.value = false;
-  } catch (error) {
-    console.error('添加题目失败:', error);
+function addSelectedQuestions() {
+  for (const id of selectedQuestionIds.value) {
+    const question = questionCache.get(id);
+    if (question && !editSet.value.questionVOList.some(q => q.id === id)) editSet.value.questionVOList.push(question);
   }
+  closeQuestionSelector();
 }
 
 // 根据标签判断难度
@@ -552,17 +550,13 @@ function getRowClass(record: any) {
   return 'table-row';
 }
 
-onMounted(() => {
-  fetchProblemSets();
-  fetchAllQuestions();
-});
 </script>
 
 <style scoped>
 .manage-problem-sets-view {
   padding: 24px;
   min-height: 100vh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: var(--soj-bg-page);
 }
 
 .page-header {

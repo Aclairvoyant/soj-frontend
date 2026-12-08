@@ -1,78 +1,69 @@
 <template>
   <div class="message-badge">
-    <!-- 主消息按钮 -->
-    <a-badge :count="totalUnread" :dot="showDot" :offset="[10, 0]">
-      <a-button
-        type="text"
-        shape="circle"
-        @click="handleClick"
-        :class="{ 'has-unread': totalUnread > 0 }"
-        class="main-button"
-      >
-        <template #icon>
-          <IconMessage />
-        </template>
-      </a-button>
-    </a-badge>
-
-    <!-- 下拉框触发器 -->
     <a-dropdown
       v-model:popup-visible="dropdownVisible"
       trigger="click"
-      placement="br"
+      position="br"
     >
-      <a-button
-        type="text"
-        size="small"
-        class="dropdown-trigger"
-        :class="{ 'active': dropdownVisible }"
-      >
-        <template #icon>
-          <IconDown :class="{ 'rotated': dropdownVisible }" />
-        </template>
-      </a-button>
+      <a-badge :count="totalUnread" :dot="showDot" :offset="[-4, 4]">
+        <button
+          type="button"
+          class="badge-trigger"
+          :class="{ active: dropdownVisible, 'has-unread': totalUnread > 0 }"
+          aria-label="消息通知"
+        >
+          <icon-notification />
+        </button>
+      </a-badge>
 
       <template #content>
-        <div class="message-dropdown" v-if="dropdownVisible">
+        <div class="message-dropdown">
           <div class="dropdown-header">
-            <span class="title">消息通知</span>
-            <a-button
-              type="text"
-              size="small"
-              @click="goToMessageCenter"
-            >
+            <span class="title">
+              消息通知
+              <span v-if="totalUnread > 0" class="unread-pill tabular-nums">
+                {{ totalUnread }}
+              </span>
+            </span>
+            <a-button type="text" size="mini" @click="goToMessageCenter">
               查看全部
             </a-button>
           </div>
 
           <div class="message-list">
-            <div v-if="loading" class="loading-state">
-              <a-spin size="small" />
+            <div v-if="loading" class="state-box">
+              <a-spin :size="18" />
               <span>加载中...</span>
             </div>
-            <div v-else-if="currentMessages.length === 0" class="empty-state">
-              <div class="empty-icon">📭</div>
-              <span>暂无消息</span>
+            <div v-else-if="currentMessages.length === 0" class="state-box">
+              <icon-empty class="empty-icon" />
+              <span>暂无未读消息</span>
             </div>
             <div v-else class="message-items">
               <div
-                v-for="(message, index) in currentMessages"
-                :key="message.id || `msg-${index}`"
+                v-for="(msg, index) in currentMessages"
+                :key="msg.id || `msg-${index}`"
                 class="message-item"
-                :class="{ 'unread': message.status === 0 }"
-                @click="handleMessageClick(message)"
+                :class="{ unread: msg.status === 0 }"
+                @click="handleMessageClick(msg)"
               >
                 <div class="message-info">
-                  <div class="message-title">{{ message.title || '消息' }}</div>
-                  <div class="message-content">{{ message.content || '' }}</div>
-                  <div class="message-time">{{ formatMessageTimeDisplay(message.createTime) }}</div>
+                  <div class="message-title">{{ msg.title || "系统消息" }}</div>
+                  <div class="message-content">{{ msg.content || "" }}</div>
+                  <div class="message-time tabular-nums">
+                    {{ formatMessageTimeDisplay(msg.createTime) }}
+                  </div>
                 </div>
                 <div class="message-actions">
-                  <a-button type="text" size="small" @click.stop="markAsRead(message)">
-                    <template #icon>
-                      <IconCheck />
-                    </template>
-                  </a-button>
+                  <a-tooltip content="标记已读">
+                    <button
+                      type="button"
+                      class="read-btn"
+                      @click.stop="markAsRead(msg)"
+                    >
+                      <icon-check />
+                    </button>
+                  </a-tooltip>
                 </div>
               </div>
             </div>
@@ -84,12 +75,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
-import { useRouter } from 'vue-router';
-import { useStore } from 'vuex';
-import { IconMessage, IconDown, IconCheck } from '@arco-design/web-vue/es/icon';
-import { UnifiedMessageVO, MessageCategory } from '@/types/message';
-import { formatMessageTime } from '@/utils/messageUtils';
+import { ref, computed, onMounted, onUnmounted, watch } from "vue";
+import { useRouter } from "vue-router";
+import { useMessageStore } from "@/stores";
+import {
+  IconCheck,
+  IconEmpty,
+  IconNotification,
+} from "@arco-design/web-vue/es/icon";
+import type { UnifiedMessageVO, MessageCategory } from "@/types/message";
+import { formatMessageTime } from "@/utils/messageUtils";
 
 interface Props {
   showDot?: boolean;
@@ -98,157 +93,125 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   showDot: false,
-  maxDisplay: 5
+  maxDisplay: 5,
 });
 
 const router = useRouter();
-const store = useStore();
+const messageStore = useMessageStore();
 
-// 响应式数据
 const dropdownVisible = ref(false);
-const activeTab = ref<string>('all');
+const activeTab = ref<string>("all");
 const loading = ref(false);
 const unreadMessages = ref<Record<string, UnifiedMessageVO[]>>({});
 
-// 计算属性
 const totalUnread = computed(() => {
-  const count = store.state.message?.totalUnread;
-  return typeof count === 'number' ? Math.max(0, count) : 0;
+  const count = messageStore.totalUnreadCount;
+  return typeof count === "number" ? Math.max(0, count) : 0;
 });
-const unreadCount = computed(() => store.state.message?.unreadCount || {});
 
+const unreadCount = computed(() => messageStore.unreadCounts || {});
 
-// 当前显示的消息
 const currentMessages = computed(() => {
-  try {
-    if (!unreadMessages.value || typeof unreadMessages.value !== 'object') {
-      return [];
-    }
-    
-    const category = activeTab.value === 'all' ? 'all' : activeTab.value;
-    const messages = unreadMessages.value[category] || [];
-    
-    // 确保消息数据的完整性
-    const validMessages = Array.isArray(messages) ? 
-      messages.filter(msg => msg && (msg.id || msg.title || msg.content)) : [];
-    
-    return validMessages.slice(0, props.maxDisplay);
-  } catch (error) {
-    console.error('Error computing current messages:', error);
+  if (!unreadMessages.value || typeof unreadMessages.value !== "object") {
     return [];
   }
+  const category = activeTab.value === "all" ? "all" : activeTab.value;
+  const messages = unreadMessages.value[category] || [];
+  const validMessages = Array.isArray(messages)
+    ? messages.filter((msg) => msg && (msg.id || msg.title || msg.content))
+    : [];
+  return validMessages.slice(0, props.maxDisplay);
 });
 
-// 处理点击事件 - 直接跳转到消息中心
-const handleClick = () => {
-  router.push('/message/center');
-};
-
-// 处理消息点击
-const handleMessageClick = async (message: any) => {
+const handleMessageClick = async (msg: any) => {
   try {
-    // 关闭下拉框
     dropdownVisible.value = false;
-    
-    // 如果是未读消息，先标记为已读
-    if (message && message.id && message.status === 0) {
-      await store.dispatch('message/markAsRead', message.id);
+    if (msg && msg.id && msg.status === 0) {
+      await messageStore.markAsRead(msg.id);
     }
-    
-    // 跳转到消息中心
-    await router.push('/message/center');
-  } catch (error) {
-    console.error('Error handling message click:', error);
+    await router.push("/message/center");
+  } catch {
+    // ignore navigation error
   }
 };
 
-// 标记为已读
-const markAsRead = async (message: any) => {
+const markAsRead = async (msg: any) => {
   try {
-    if (message && message.id) {
-      await store.dispatch('message/markAsRead', message.id);
-      // 重新加载消息
-      await loadUnreadMessages(activeTab.value === 'all' ? undefined : activeTab.value as MessageCategory);
+    if (msg && msg.id) {
+      await messageStore.markAsRead(msg.id);
+      await loadUnreadMessages(
+        activeTab.value === "all"
+          ? undefined
+          : (activeTab.value as MessageCategory)
+      );
     }
-  } catch (error) {
-    console.error('Error marking message as read:', error);
+  } catch {
+    // ignore error
   }
 };
 
-// 格式化消息时间
 const formatMessageTimeDisplay = (time?: string): string => {
-  if (!time) return '刚刚';
+  if (!time) return "刚刚";
   return formatMessageTime(time);
 };
 
-// 加载未读消息
 const loadUnreadMessages = async (category?: MessageCategory) => {
   try {
     loading.value = true;
-    const messages = await store.dispatch('message/fetchUnreadMessages', {
+    const messages = await messageStore.fetchUnreadMessages({
       category,
-      limit: props.maxDisplay * 2 // 加载更多消息以防不足
+      limit: props.maxDisplay * 2,
     });
-
-    const key = category || 'all';
-    
-    // 确保数据是数组格式
-    const validMessages = Array.isArray(messages) ? messages : [];
-    
+    const key = category || "all";
     unreadMessages.value = {
       ...unreadMessages.value,
-      [key]: validMessages
+      [key]: Array.isArray(messages) ? messages : [],
     };
-    
-    console.log(`Loaded ${validMessages.length} messages for category: ${key}`);
-  } catch (error) {
-    console.error('Failed to load unread messages:', error);
-    // 加载失败时设置空数组
-    const key = category || 'all';
+  } catch {
+    const key = category || "all";
     unreadMessages.value = {
       ...unreadMessages.value,
-      [key]: []
+      [key]: [],
     };
   } finally {
     loading.value = false;
   }
 };
 
-
-// 跳转到消息中心
 const goToMessageCenter = () => {
   dropdownVisible.value = false;
-  router.push('/message/center');
+  router.push("/message/center");
 };
 
+watch(
+  unreadCount,
+  () => {
+    if (dropdownVisible.value) {
+      loadUnreadMessages(
+        activeTab.value === "all"
+          ? undefined
+          : (activeTab.value as MessageCategory)
+      );
+    }
+  },
+  { deep: true }
+);
 
-
-// 监听未读数量变化，自动刷新当前标签页的消息
-watch(unreadCount, () => {
-  if (dropdownVisible.value) {
-    loadUnreadMessages(activeTab.value === 'all' ? undefined : activeTab.value as MessageCategory);
-  }
-}, { deep: true });
-
-// 监听下拉框显示状态
 watch(dropdownVisible, (visible) => {
   if (visible) {
     loadUnreadMessages();
   }
 });
 
-// 组件挂载时更新未读数量
 onMounted(async () => {
   try {
-    await store.dispatch('message/updateUnreadCount');
-  } catch (error) {
-    console.warn('Failed to update unread count on mount:', error);
+    await messageStore.updateUnreadCount();
+  } catch {
+    // silent fallback
   }
 });
 
-// 组件卸载时清理
 onUnmounted(() => {
-  // 清理下拉框状态
   dropdownVisible.value = false;
   unreadMessages.value = {};
 });
@@ -256,198 +219,166 @@ onUnmounted(() => {
 
 <style scoped lang="less">
 .message-badge {
-  position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+}
 
-  .main-button {
-    border: none;
-    box-shadow: none;
-    border-radius: 6px;
-    transition: all 0.3s;
+.badge-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--soj-radius-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--soj-ink-secondary);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 
-    &.has-unread {
-      color: #1890ff;
-      background: #f0f6ff;
-
-      &:hover {
-        color: #40a9ff;
-        background: #e6f7ff;
-      }
-    }
-
-    &:hover {
-      background: rgba(0, 0, 0, 0.04);
-    }
+  &:hover,
+  &.active {
+    background-color: var(--soj-bg-hover);
+    color: var(--soj-ink-primary);
   }
 
-  .dropdown-trigger {
-    border: none;
-    box-shadow: none;
-    border-radius: 6px;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    transition: all 0.3s;
-
-    &:hover {
-      background: #f5f5f5;
-    }
-
-    &.active {
-      background: #e6f7ff;
-      color: #1890ff;
-    }
-
-    .rotated {
-      transform: rotate(180deg);
-      transition: transform 0.3s;
-    }
+  &.has-unread {
+    color: var(--soj-accent);
   }
 }
 
 .message-dropdown {
-  width: 360px;
-  max-height: 480px;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  width: 340px;
+  max-height: 420px;
+  background-color: var(--soj-bg-surface);
+  border: 1px solid var(--soj-border);
+  border-radius: var(--soj-radius-md);
+  box-shadow: var(--soj-shadow-md);
   overflow: hidden;
+}
 
-  .dropdown-header {
-    display: flex;
-    justify-content: space-between;
+.dropdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--soj-border);
+  background-color: var(--soj-bg-subtle);
+
+  .title {
+    display: inline-flex;
     align-items: center;
-    padding: 12px 16px;
-    border-bottom: 1px solid #f0f0f0;
-    background: #fafafa;
-
-    .title {
-      font-weight: 500;
-      color: #262626;
-    }
-  }
-
-  .message-list {
-    max-height: 300px;
-    overflow-y: auto;
-  }
-
-  .message-list {
-    .loading-state,
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 40px 20px;
-      color: #8c8c8c;
-      font-size: 14px;
-
-      .arco-icon,
-      .empty-icon {
-        font-size: 24px;
-        margin-bottom: 8px;
-      }
-    }
-
-    .message-items {
-      max-height: 300px;
-      overflow-y: auto;
-
-      .message-item {
-        display: flex;
-        align-items: flex-start;
-        padding: 12px 16px;
-        cursor: pointer;
-        transition: background-color 0.3s;
-
-        &:hover {
-          background: #f5f5f5;
-        }
-
-        &.unread {
-          background: #f6ffed;
-          border-left: 3px solid #52c41a;
-        }
-
-        .message-info {
-          flex: 1;
-          min-width: 0;
-
-          .message-title {
-            font-size: 14px;
-            font-weight: 500;
-            color: #262626;
-            margin-bottom: 4px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-
-          .message-content {
-            font-size: 12px;
-            color: #595959;
-            margin-bottom: 4px;
-            line-height: 1.4;
-            word-break: break-all;
-          }
-
-          .message-time {
-            font-size: 12px;
-            color: #8c8c8c;
-          }
-        }
-
-        .message-actions {
-          flex-shrink: 0;
-          margin-left: 8px;
-
-          :deep(.arco-btn) {
-            color: #52c41a;
-
-            &:hover {
-              background: rgba(82, 196, 26, 0.1);
-            }
-          }
-        }
-      }
-    }
-
-    .dropdown-footer {
-      padding: 8px 16px;
-      border-top: 1px solid #f0f0f0;
-      text-align: center;
-      background: #fafafa;
-
-      :deep(.arco-btn) {
-        color: #1890ff;
-        font-size: 12px;
-
-        &:hover {
-          background: rgba(24, 144, 255, 0.1);
-        }
-      }
-    }
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--soj-ink-primary);
   }
 }
 
-// 自定义滚动条样式
-.message-items::-webkit-scrollbar {
-  width: 4px;
+.unread-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background-color: var(--soj-accent-soft);
+  color: var(--soj-accent);
+  font-size: 11px;
+  font-weight: 600;
 }
 
-.message-items::-webkit-scrollbar-track {
-  background: #f0f0f0;
+.message-list {
+  max-height: 320px;
+  overflow-y: auto;
 }
 
-.message-items::-webkit-scrollbar-thumb {
-  background: #d9d9d9;
-  border-radius: 2px;
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 36px 16px;
+  color: var(--soj-ink-muted);
+  font-size: 13px;
+
+  .empty-icon {
+    font-size: 28px;
+    color: var(--soj-border-strong);
+  }
+}
+
+.message-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--soj-border-subtle);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:last-child {
+    border-bottom: none;
+  }
 
   &:hover {
-    background: #bfbfbf;
+    background-color: var(--soj-bg-hover);
+  }
+
+  &.unread {
+    background-color: var(--soj-accent-soft);
+  }
+}
+
+.message-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.message-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soj-ink-primary);
+  margin-bottom: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-content {
+  font-size: 12px;
+  color: var(--soj-ink-secondary);
+  line-height: 1.45;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.message-time {
+  font-size: 11px;
+  color: var(--soj-ink-muted);
+}
+
+.read-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--soj-radius-sm);
+  background: transparent;
+  color: var(--soj-ac);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background-color: var(--soj-ac-bg);
   }
 }
 </style>

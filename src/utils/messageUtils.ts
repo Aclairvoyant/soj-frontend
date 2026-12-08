@@ -50,21 +50,21 @@ export const messageTypeMap: Record<MessageType, string> = {
   [UnifiedMessageVO.messageTypeEnum.CUSTOM_MESSAGE]: '自定义消息'
 };
 
-// 消息分类映射（使用生成的枚举）
+// 消息分类映射（使用生成的枚举，避免装饰性 Emoji）
 export const messageCategoryMap: Record<MessageCategory, { name: string; color: string; icon: string }> = {
-  [UnifiedMessageVO.categoryEnum.INTERACTION]: { name: '互动', color: 'green', icon: '👥' },
-  [UnifiedMessageVO.categoryEnum.SYSTEM]: { name: '系统', color: 'blue', icon: '🔧' },
-  [UnifiedMessageVO.categoryEnum.CONTEST]: { name: '比赛', color: 'orange', icon: '🏆' },
-  [UnifiedMessageVO.categoryEnum.RATING]: { name: '评级', color: 'purple', icon: '⭐' },
-  [UnifiedMessageVO.categoryEnum.JUDGE]: { name: '判题', color: 'red', icon: '⚖️' }
+  [UnifiedMessageVO.categoryEnum.INTERACTION]: { name: '互动', color: 'green', icon: '' },
+  [UnifiedMessageVO.categoryEnum.SYSTEM]: { name: '系统', color: 'blue', icon: '' },
+  [UnifiedMessageVO.categoryEnum.CONTEST]: { name: '比赛', color: 'orange', icon: '' },
+  [UnifiedMessageVO.categoryEnum.RATING]: { name: '评级', color: 'purple', icon: '' },
+  [UnifiedMessageVO.categoryEnum.JUDGE]: { name: '判题', color: 'red', icon: '' }
 };
 
 // 优先级映射
 export const priorityMap: Record<string, { name: string; color: string; icon: string }> = {
-  '1': { name: '低优先级', color: 'gray', icon: '⬇️' },
-  '2': { name: '中优先级', color: 'blue', icon: '➡️' },
-  '3': { name: '高优先级', color: 'orange', icon: '⬆️' },
-  '4': { name: '紧急', color: 'red', icon: '🚨' }
+  '1': { name: '低优先级', color: 'gray', icon: '' },
+  '2': { name: '中优先级', color: 'blue', icon: '' },
+  '3': { name: '高优先级', color: 'orange', icon: '' },
+  '4': { name: '紧急', color: 'red', icon: '' }
 };
 
 /**
@@ -139,14 +139,14 @@ export function getMessageTypeText(type: string): string {
  * 获取消息分类信息
  */
 export function getMessageCategoryInfo(category: string) {
-  return messageCategoryMap[category as MessageCategory] || { name: '未知', color: 'gray', icon: '❓' };
+  return messageCategoryMap[category as MessageCategory] || { name: '未知', color: 'gray', icon: '' };
 }
 
 /**
  * 获取优先级信息
  */
 export function getPriorityInfo(priority: string) {
-  return priorityMap[priority] || { name: '普通', color: 'blue', icon: '➡️' };
+  return priorityMap[priority] || { name: '普通', color: 'blue', icon: '' };
 }
 
 /**
@@ -259,7 +259,6 @@ export function showDesktopNotification(message: NewMessageVO): void {
         tag: `message-${message.id || 0}`,
         requireInteraction: isUrgentMessage(message),
         badge: '/favicon.ico',
-        timestamp: message.createTime ? new Date(message.createTime).getTime() : Date.now()
       }
     );
 

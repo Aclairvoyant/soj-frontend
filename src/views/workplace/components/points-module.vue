@@ -10,7 +10,7 @@
             </template>
             当前积分: {{ currentPoints }}
           </a-tag>
-          <a-button size="small" @click="refreshData">
+          <a-button size="small" @click="refreshPanel">
             <template #icon>
               <icon-refresh />
             </template>
@@ -21,7 +21,7 @@
 
       <div class="overview-stats">
         <a-statistic
-          title="本月获得"
+          title="本月净增"
           :value="monthlyGain"
           suffix="分"
           :value-style="{ color: '#0fbf60' }"
@@ -63,9 +63,11 @@
         </a-radio-group>
       </template>
 
-      <div class="chart-container" v-loading="chartLoading">
-        <v-chart :option="chartOption" style="height: 300px;" />
-      </div>
+      <a-spin :loading="chartLoading" style="width: 100%">
+        <div class="chart-container">
+          <v-chart :option="chartOption" style="height: 300px;" />
+        </div>
+      </a-spin>
     </a-card>
 
     <!-- 功能选项卡 -->
@@ -85,18 +87,15 @@
                   v-model="historyFilter.type"
                   placeholder="选择类型"
                   style="width: 120px;"
-                  @change="loadPointsHistory"
+                  @change="historyPagination.current = 1"
                 >
                   <a-option value="">全部</a-option>
-                  <a-option value="AC">通过题目</a-option>
-                  <a-option value="CONTEST">比赛奖励</a-option>
-                  <a-option value="DAILY">每日打卡</a-option>
-                  <a-option value="PENALTY">扣分</a-option>
+                  <a-option v-for="type in historyTypes" :key="type" :value="type">{{ getTypeLabel(type) }}</a-option>
                 </a-select>
 
                 <a-range-picker
                   v-model="historyFilter.dateRange"
-                  @change="loadPointsHistory"
+                  @change="historyPagination.current = 1"
                 />
 
                 <a-button @click="exportHistory">
@@ -113,7 +112,8 @@
               :columns="historyColumns"
               :loading="historyLoading"
               :pagination="historyPagination"
-              @page-change="onHistoryPageChange"
+              @page-change="historyPagination.current = $event"
+              @page-size-change="size => {historyPagination.pageSize = size; historyPagination.current = 1}"
               class="points-history-table"
             >
               <template #changePoints="{ record }">
@@ -145,17 +145,17 @@
           <div class="ranking-container">
             <div class="ranking-filters">
               <a-space>
-                <a-radio-group v-model="rankingFilter.period" @change="loadRanking">
+                <a-radio-group v-model="rankingFilter.period" @change="resetRanking">
                   <a-radio value="all">总排行</a-radio>
-                  <a-radio value="month">本月</a-radio>
-                  <a-radio value="week">本周</a-radio>
+                  <a-radio value="month">本月净增</a-radio>
+                  <a-radio value="week">本周净增</a-radio>
                 </a-radio-group>
 
                 <a-input-search
                   v-model="rankingFilter.keyword"
                   placeholder="搜索用户"
                   style="width: 200px;"
-                  @search="loadRanking"
+                  @search="resetRanking"
                 />
               </a-space>
             </div>
@@ -166,6 +166,7 @@
               :loading="rankingLoading"
               :pagination="rankingPagination"
               @page-change="onRankingPageChange"
+              @page-size-change="size => {rankingPagination.pageSize = size; resetRanking()}"
               class="points-ranking-table"
             >
               <template #rank="{ record }">
@@ -176,7 +177,7 @@
                     <icon-trophy v-else-if="record.rank === 3" style="color: #ea580c; font-size: 20px;" />
                   </span>
                   <span class="rank-number">{{ record.rank }}</span>
-                  <div v-if="record.rank === 1" class="crown-effect">👑</div>
+                  <div v-if="record.rank === 1" class="crown-effect"></div>
                 </div>
               </template>
 
@@ -198,7 +199,7 @@
               <template #points="{ record }">
                 <div class="points-container">
                   <span class="points-value">{{ record.points.toLocaleString() }}</span>
-                  <div class="points-sparkle">✨</div>
+                  <div class="points-sparkle"></div>
                 </div>
               </template>
 
@@ -230,8 +231,10 @@ import {
 } from 'echarts/components'
 import VChart from 'vue-echarts'
 import { Message } from '@arco-design/web-vue'
-import moment from 'moment'
-import { useStore } from 'vuex'
+import dayjs from '@/utils/dayjs'
+import { fetchRatingPage, payload } from '@/services/adminWorkplace'
+import { historyCsv, historyRows, filterHistory, monthlyChange } from '@/utils/workplaceRatings'
+import { useUserStore } from '@/stores'
 import { Service } from '../../../../generated'
 import type { UserRatingVO, UserRatingHistoryVO } from '../../../../generated'
 
@@ -246,8 +249,8 @@ use([
 ])
 
 // Store
-const store = useStore()
-const loginUser = computed(() => store.state.user.loginUser)
+const userStore = useUserStore()
+const loginUser = computed(() => userStore.loginUser)
 
 // 响应式数据
 const currentPoints = ref(0)
@@ -264,7 +267,10 @@ const activeTab = ref('history')
 const chartData = ref<{ date: string; points: number; change: number }[]>([])
 
 // 积分历史相关
-const pointsHistory = ref<any[]>([])
+const rawHistory = ref<UserRatingHistoryVO[]>([])
+const allRows = computed(() => historyRows(rawHistory.value))
+const historyTypes = computed(() => [...new Set(allRows.value.map(row => row.type))])
+const pointsHistory = computed(() => filterHistory(allRows.value, historyFilter.type, historyFilter.dateRange))
 const historyLoading = ref(false)
 const historyPagination = reactive({
   current: 1,
@@ -281,6 +287,7 @@ const historyFilter = reactive({
 })
 
 // 排行榜相关
+watch(pointsHistory, rows => { historyPagination.total = rows.length; historyPagination.current = 1 }, {immediate: true})
 const ranking = ref<any[]>([])
 const rankingLoading = ref(false)
 const rankingPagination = reactive({
@@ -330,8 +337,8 @@ const chartOption = computed(() => ({
       return `
         <div style="padding: 12px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
           <div style="font-weight: 700; font-size: 14px; color: #1e293b; margin-bottom: 8px;">${data.axisValue}</div>
-          <div style="color: #667eea; font-weight: 600; margin-bottom: 4px;">
-            <span style="display: inline-block; width: 8px; height: 8px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 50%; margin-right: 6px;"></span>
+          <div style="color: var(--soj-accent); font-weight: 600; margin-bottom: 4px;">
+            <span style="display: inline-block; width: 8px; height: 8px; background: var(--soj-accent); border-radius: 50%; margin-right: 6px;"></span>
             积分: ${data.value.toLocaleString()}
           </div>
           <div style="color: ${change >= 0 ? '#059669' : '#dc2626'}; font-weight: 600;">
@@ -363,7 +370,7 @@ const chartOption = computed(() => ({
     {
       type: 'category',
       boundaryGap: false,
-      data: chartData.value.map(item => moment(item.date).format('MM-DD')),
+      data: chartData.value.map(item => dayjs(item.date).format('MM-DD')),
       axisLine: {
         lineStyle: {
           color: 'rgba(102, 126, 234, 0.2)',
@@ -427,8 +434,8 @@ const chartOption = computed(() => ({
           x2: 1,
           y2: 0,
           colorStops: [
-            { offset: 0, color: '#667eea' },
-            { offset: 1, color: '#764ba2' }
+            { offset: 0, color: '#2563eb' },
+            { offset: 1, color: '#3b82f6' }
           ]
         },
         shadowColor: 'rgba(102, 126, 234, 0.3)',
@@ -443,11 +450,11 @@ const chartOption = computed(() => ({
           r: 0.5,
           colorStops: [
             { offset: 0, color: '#ffffff' },
-            { offset: 0.7, color: '#667eea' },
-            { offset: 1, color: '#764ba2' }
+            { offset: 0.7, color: '#2563eb' },
+            { offset: 1, color: '#3b82f6' }
           ]
         },
-        borderColor: '#667eea',
+        borderColor: '#2563eb',
         borderWidth: 3,
         shadowColor: 'rgba(102, 126, 234, 0.4)',
         shadowBlur: 8
@@ -499,7 +506,7 @@ const historyColumns = [
     dataIndex: 'changePoints',
     slotName: 'changePoints',
     width: 100,
-    align: 'center'
+    align: 'center' as const
   },
   {
     title: '原因',
@@ -511,7 +518,7 @@ const historyColumns = [
     title: '当时积分',
     dataIndex: 'totalPoints',
     width: 100,
-    align: 'right'
+    align: 'right' as const
   }
 ]
 
@@ -521,7 +528,7 @@ const rankingColumns = [
     dataIndex: 'rank',
     slotName: 'rank',
     width: 80,
-    align: 'center'
+    align: 'center' as const
   },
   {
     title: '用户',
@@ -534,14 +541,14 @@ const rankingColumns = [
     dataIndex: 'points',
     slotName: 'points',
     width: 120,
-    align: 'right'
+    align: 'right' as const
   },
   {
     title: '变化',
     dataIndex: 'change',
     slotName: 'change',
     width: 100,
-    align: 'center'
+    align: 'center' as const
   }
 ]
 
@@ -556,169 +563,96 @@ const loadUserRating = async () => {
     return
   }
 
-  try {
-    const response = await Service.getUserRatingUsingGet(loginUser.value.id)
-    if (response.code === 200 && response.data) {
-      userRating.value = response.data
-      currentPoints.value = response.data.currentRating || 0
-      historicalHigh.value = response.data.maxRating || 0
-      currentRank.value = response.data.rank || 0
-      monthlyGain.value = response.data.recentChange || 0
-    }
-  } catch (error) {
-    console.error('加载用户积分信息失败:', error)
-    // 清空数据
-    currentPoints.value = 0
-    monthlyGain.value = 0
-    historicalHigh.value = 0
-    currentRank.value = 0
-  }
+  const rating = payload(await Service.getUserRatingUsingGet(loginUser.value.id))
+  userRating.value = rating
+  currentPoints.value = rating.currentRating ?? 0
+  historicalHigh.value = rating.maxRating ?? 0
+  currentRank.value = rating.rank ?? 0
 }
 
 const refreshData = async () => {
-  await Promise.all([
-    loadUserRating(),
-    loadChartData(),
-    loadPointsHistory(),
-    loadRanking()
-  ])
-  Message.success('数据刷新成功')
-}
-
-const loadChartData = async () => {
+  historyLoading.value = true
   chartLoading.value = true
   try {
-    chartData.value = []
-
-    if (!loginUser.value?.id) {
-      // 如果用户未登录，清空数据
-      return
-    }
-
-    // 获取用户积分历史数据
-    const response = await Service.getRatingHistoryUsingGet(loginUser.value.id)
-    if (response.code === 200 && response.data) {
-      const historyData = response.data
-      chartData.value = convertHistoryToChartData(historyData, chartTimeRange.value)
-    }
-  } catch (error) {
-    console.error('加载图表数据失败:', error)
-    chartData.value = []
+    const [, history] = await Promise.all([
+      loadUserRating(),
+      loginUser.value?.id ? Service.getRatingHistoryUsingGet(loginUser.value.id).then(payload) : Promise.resolve([]),
+      loadRanking(),
+    ])
+    rawHistory.value = history
+    monthlyGain.value = monthlyChange(history)
+    chartData.value = convertHistoryToChartData(history, chartTimeRange.value)
   } finally {
+    historyLoading.value = false
     chartLoading.value = false
   }
 }
+const refreshPanel = () => refreshData().then(() => Message.success('数据已刷新')).catch(e => Message.error(e.message || '积分加载失败'))
+defineExpose({refresh: refreshData})
 
-const loadPointsHistory = async () => {
-  historyLoading.value = true
-  try {
-    pointsHistory.value = []
-    historyPagination.total = 0
-
-    if (!loginUser.value?.id) {
-      // 如果用户未登录，清空数据
-      return
-    }
-
-    // 获取用户积分历史数据
-    const response = await Service.getRatingHistoryUsingGet(loginUser.value.id)
-    if (response.code === 200 && response.data) {
-      const historyData = response.data.map((item: UserRatingHistoryVO) => ({
-        id: item.id,
-        createTime: item.createTime,
-        type: item.changeType || (item.contestTitle ? 'CONTEST_RANK' : 'RATING_CHANGE'),
-        changePoints: item.ratingChange || 0,
-        reason: item.reason || item.contestTitle || `积分变化：${item.ratingChange > 0 ? '+' : ''}${item.ratingChange}`,
-        totalPoints: item.newRating || 0
-      }))
-      pointsHistory.value = historyData
-      historyPagination.total = historyData.length
-    }
-  } catch (error) {
-    console.error('加载积分历史失败:', error)
-    pointsHistory.value = []
-    historyPagination.total = 0
-  } finally {
-    historyLoading.value = false
-  }
-}
-
+let rankingRequest = 0
 const loadRanking = async () => {
+  const seq = ++rankingRequest
   rankingLoading.value = true
   try {
-    // 获取积分排行榜数据
-    const response = await Service.getRatingLeaderboardUsingGet(
-      rankingPagination.current,
-      rankingPagination.pageSize
-    )
-
-    if (response.code === 200 && response.data) {
-      const rankingData = response.data.map((item: UserRatingVO, index: number) => ({
-        rank: item.rank || ((rankingPagination.current - 1) * rankingPagination.pageSize + index + 1),
-        userName: item.user?.userName || `用户${item.userId}`,
-        points: item.currentRating || 0,
-        change: item.recentChange || 0,
-        isCurrentUser: loginUser.value?.id === item.userId
-      }))
-      ranking.value = rankingData
-      rankingPagination.total = 1000 // 这个数据需要从响应头或其他地方获取
-    } else {
-      // 如果没有数据，清空排行榜
-      ranking.value = []
-      rankingPagination.total = 0
-    }
+    const result = await fetchRatingPage(rankingFilter.period, rankingFilter.keyword, rankingPagination.current, rankingPagination.pageSize)
+    if (seq !== rankingRequest) return
+    ranking.value = result.records.map(row => ({
+      ...row, rank: Number(row.position), userName: row.userName || '用户' + row.userId,
+      isCurrentUser: String(loginUser.value?.id) === String(row.userId),
+    }))
+    rankingPagination.total = Number(result.total)
   } catch (error) {
-    console.error('加载排行榜失败:', error)
-    // 出错时清空数据
+    if (seq !== rankingRequest) return
     ranking.value = []
     rankingPagination.total = 0
+    throw error
   } finally {
-    rankingLoading.value = false
+    if (seq === rankingRequest) rankingLoading.value = false
   }
 }
-
-// 分页处理
-const onHistoryPageChange = (page: number) => {
-  historyPagination.current = page
-  loadPointsHistory()
-}
-
 const onRankingPageChange = (page: number) => {
   rankingPagination.current = page
-  loadRanking()
+  return loadRanking().catch(e => Message.error(e.message || '排行榜加载失败'))
 }
+const resetRanking = () => onRankingPageChange(1)
 
-// 导出历史
 const exportHistory = () => {
-  Message.info('导出功能开发中...')
+  const content = historyCsv(pointsHistory.value)
+  const url = URL.createObjectURL(new Blob([content], {type:'text/csv;charset=utf-8'}))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = '积分历史-' + dayjs().format('YYYY-MM-DD') + '.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 // 工具方法
 const formatDateTime = (dateTime: string) => {
-  return moment(dateTime).format('MM-DD HH:mm')
+  return dayjs(dateTime).format('MM-DD HH:mm')
 }
 
 const convertHistoryToChartData = (historyData: UserRatingHistoryVO[], range: string) => {
   const days = range === '7d' ? 7 : range === '30d' ? 30 : 90
-  const endDate = moment()
-  const startDate = moment().subtract(days - 1, 'days')
+  const endDate = dayjs()
+  const startDate = dayjs().subtract(days - 1, 'day')
 
   // 筛选指定时间范围内的数据
   const filteredData = historyData.filter(item => {
-    const itemDate = moment(item.createTime)
+    const itemDate = dayjs(item.createTime)
     return itemDate.isBetween(startDate, endDate, 'day', '[]')
-  }).sort((a, b) => moment(a.createTime!).valueOf() - moment(b.createTime!).valueOf())
+  }).sort((a, b) => dayjs(a.createTime!).valueOf() - dayjs(b.createTime!).valueOf())
 
   // 生成连续的日期数据
   const chartData = []
   let currentRating = filteredData.length > 0 ? (filteredData[0].oldRating || 0) : currentPoints.value
 
   for (let i = 0; i < days; i++) {
-    const date = moment(startDate).add(i, 'days').format('YYYY-MM-DD')
+    const date = dayjs(startDate).add(i, 'day').format('YYYY-MM-DD')
 
     // 查找当天的积分变化
     const dayChanges = filteredData.filter(item =>
-      moment(item.createTime).format('YYYY-MM-DD') === date
+      dayjs(item.createTime).format('YYYY-MM-DD') === date
     )
 
     let dayChange = 0
@@ -774,12 +708,12 @@ const getTypeLabel = (type: string) => {
 
 // 监听器
 watch(chartTimeRange, () => {
-  loadChartData()
+  chartData.value = convertHistoryToChartData(rawHistory.value, chartTimeRange.value)
 })
 
 // 生命周期
 onMounted(() => {
-  refreshData()
+  refreshData().catch(e => Message.error(e.message || '积分加载失败'))
 })
 </script>
 
@@ -791,13 +725,13 @@ onMounted(() => {
 }
 
 .points-overview-card {
-  background: #fff;
+  background-color: var(--soj-bg-surface);
   border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   border: 1px solid #e5e7eb;
 
   :deep(.arco-card-header) {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--soj-accent);
     color: white;
     border-radius: 20px 20px 0 0;
     padding: 20px 24px;
@@ -832,7 +766,7 @@ onMounted(() => {
         left: 0;
         width: 4px;
         height: 100%;
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--soj-accent);
         border-radius: 0 2px 2px 0;
       }
 
@@ -853,10 +787,7 @@ onMounted(() => {
         .arco-statistic-value {
           font-weight: 700;
           font-size: 28px;
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
+  color: var(--soj-ink-primary);
         }
       }
     }
@@ -868,7 +799,6 @@ onMounted(() => {
   border-radius: 20px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:hover {
@@ -877,7 +807,7 @@ onMounted(() => {
   }
 
   :deep(.arco-card-header) {
-    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    background: var(--soj-accent);
     color: white;
     border-radius: 20px 20px 0 0;
     padding: 20px 24px;
@@ -902,7 +832,6 @@ onMounted(() => {
   border-radius: 20px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(10px);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
   &:hover {
@@ -921,7 +850,7 @@ onMounted(() => {
       transition: all 0.3s ease;
 
       &.arco-tabs-tab-active {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--soj-accent);
         color: white;
 
         .arco-tabs-tab-title {
@@ -971,7 +900,7 @@ onMounted(() => {
   }
 
   .points-ranking-table {
-    background: #fff;
+    background-color: var(--soj-bg-surface);
     border-radius: 8px;
     overflow: hidden;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
@@ -1035,7 +964,7 @@ onMounted(() => {
       padding: 12px 0;
 
       .user-avatar {
-        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        background: var(--soj-accent);
         font-weight: 700;
         box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
         border: 2px solid white;
@@ -1092,10 +1021,7 @@ onMounted(() => {
     .points-value {
       font-weight: 800;
       font-size: 18px;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+  color: var(--soj-ink-primary);
       text-align: right;
       font-variant-numeric: tabular-nums;
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
@@ -1172,7 +1098,7 @@ onMounted(() => {
         position: relative;
 
         &::before {
-          content: '👑';
+          content: '';
           position: absolute;
           left: -3px;
           top: 50%;

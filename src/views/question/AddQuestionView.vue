@@ -206,6 +206,7 @@
                 <template #title>
                   <div class="case-title">
                     <span class="case-number">测试用例 #{{ index + 1 }}</span>
+                    <a-checkbox v-model="judgeCaseItem.isSample">公开样例</a-checkbox>
                     <a-button 
                       status="danger" 
                       size="small"
@@ -285,7 +286,6 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import MdEditor from "@/components/MdEditor.vue";
 import message from "@arco-design/web-vue/es/message";
 import { useRoute } from "vue-router";
 import { useRouter } from "vue-router";
@@ -309,14 +309,15 @@ let form = ref({
   source: "",
   contestOnly: 0,
   judgeConfig: {
-    memoryLimit: 1000,
-    stackLimit: 1000,
+    memoryLimit: 256,
+    stackLimit: 64,
     timeLimit: 1000,
   },
   judgeCase: [
     {
       input: "",
       output: "",
+      isSample: false,
     },
   ],
 });
@@ -356,6 +357,7 @@ const loadData = async () => {
         {
           input: "",
           output: "",
+          isSample: false,
         },
       ];
     } else {
@@ -363,12 +365,20 @@ const loadData = async () => {
     }
     if (!form.value.judgeConfig) {
       form.value.judgeConfig = {
-        memoryLimit: 1000,
-        stackLimit: 1000,
+        memoryLimit: 256,
+        stackLimit: 64,
         timeLimit: 1000,
       };
     } else {
-      form.value.judgeConfig = JSON.parse(form.value.judgeConfig as any);
+      const parsedConfig = JSON.parse(form.value.judgeConfig as any) || {};
+      const memKb = Number(parsedConfig.memoryLimit);
+      const stackKb = Number(parsedConfig.stackLimit);
+      const timeMs = Number(parsedConfig.timeLimit);
+      form.value.judgeConfig = {
+        memoryLimit: Number.isFinite(memKb) && memKb > 0 ? Number((memKb / 1024).toFixed(2)) : 256,
+        stackLimit: Number.isFinite(stackKb) && stackKb > 0 ? Number((stackKb / 1024).toFixed(2)) : 64,
+        timeLimit: Number.isFinite(timeMs) && timeMs > 0 ? timeMs : 1000,
+      };
     }
     if (!form.value.tags) {
       form.value.tags = [];
@@ -385,25 +395,34 @@ onMounted(() => {
 });
 
 const doSubmit = async () => {
+  const memMb = Number(form.value.judgeConfig?.memoryLimit ?? 256);
+  const stackMb = Number(form.value.judgeConfig?.stackLimit ?? 64);
+  const timeMs = Number(form.value.judgeConfig?.timeLimit ?? 1000);
+  const payload = {
+    ...form.value,
+    judgeConfig: {
+      ...form.value.judgeConfig,
+      timeLimit: Number.isFinite(timeMs) && timeMs > 0 ? Math.round(timeMs) : 1000,
+      memoryLimit: Math.round((Number.isFinite(memMb) && memMb > 0 ? memMb : 256) * 1024),
+      stackLimit: Math.round((Number.isFinite(stackMb) && stackMb > 0 ? stackMb : 64) * 1024),
+    },
+  };
   // 区分更新还是创建
   if (updatePage) {
     const res = await Service.updateQuestionUsingPost(
-      form.value
+      payload
     );
     if (res.code === 200) {
       message.success("更新成功");
       await router.push({
         path: "/questions",
       });
-      // 清理草稿数据
-      localStorage.removeItem('formDraft');
     } else {
       message.error("更新失败，" + res.message);
-      localStorage.removeItem('formDraft');
     }
   } else {
     const res = await Service.addQuestionUsingPost(
-      form.value
+      payload
     );
     if (res.code === 200) {
       await router.push({
@@ -437,6 +456,7 @@ const handleFileUpload = async (event: any) => {
       form.value.judgeCase = json.map((row) => ({
         input: row.input,
         output: row.output,
+        isSample: false,
       }));
     } else {
       // 处理data不是ArrayBuffer的情况
@@ -508,14 +528,15 @@ const doCleanDraft = () => {
         source: "",
         contestOnly: 0,
         judgeConfig: {
-          memoryLimit: 1000,
-          stackLimit: 1000,
+          memoryLimit: 256,
+          stackLimit: 64,
           timeLimit: 1000,
         },
         judgeCase: [
           {
             input: "",
             output: "",
+            isSample: false,
           },
         ],
       };
@@ -532,6 +553,7 @@ const handleAdd = () => {
   form.value.judgeCase.push({
     input: "",
     output: "",
+    isSample: false,
   });
 };
 
@@ -555,7 +577,7 @@ const onAnswerChange = (value: string) => {
 .add-question-view {
   padding: 24px;
   min-height: 100vh;
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: var(--soj-bg-page);
 }
 
 .page-header {

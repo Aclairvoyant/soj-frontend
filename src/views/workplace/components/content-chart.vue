@@ -180,7 +180,7 @@ fetchData();
 
 <style scoped>
 .content-chart-card {
-  background: #fff;
+  background-color: var(--soj-bg-surface);
   border-radius: 16px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
   border: none;

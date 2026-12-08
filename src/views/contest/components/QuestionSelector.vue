@@ -59,34 +59,13 @@
           handleSelectionChange(keys)
         }"
         :row-key="'id'"
-        :row-selection="{
-          type: 'checkbox',
-          selectedRowKeys: selectedKeys.map(key => {
-            const stringKey = String(key)
-            console.log('🔄 渲染selectedRowKeys:', { originalKey: key, stringKey })
-            return stringKey
-          }),
-          onSelect: (rowKey, selected, selectedRows) => {
-            console.log('🔄 Table onSelect 被调用')
-            console.log('rowKey:', rowKey, 'selected:', selected)
-            console.log('selectedRows:', selectedRows.map(r => ({ id: r.id, title: r.title })))
-            handleRowSelect(rowKey, selected)
-          },
-          onSelectAll: (selected, selectedRows, changeRows) => {
-            console.log('🔄 Table onSelectAll 被调用')
-            console.log('selected:', selected)
-            console.log('selectedRows:', selectedRows.map(r => ({ id: r.id, title: r.title })))
-            console.log('changeRows:', changeRows.map(r => ({ id: r.id, title: r.title })))
-            handleSelectAll(selected, selectedRows, changeRows)
-          },
-          checkStrictly: true
-        }"
+        :row-selection="{type:'checkbox',selectedRowKeys:selectedKeys,checkStrictly:true}"
         class="question-table"
       >
         <template #columns>
-          <a-table-column title="ID" data-index="id" width="80" />
+          <a-table-column title="ID" data-index="id" :width="80" />
 
-          <a-table-column title="题目标题" data-index="title" min-width="200">
+          <a-table-column title="题目标题" data-index="title" :min-width="200">
             <template #cell="{ record }">
               <div class="question-title-cell">
                 <div class="title">{{ record.title }}</div>
@@ -102,7 +81,7 @@
             </template>
           </a-table-column>
 
-          <a-table-column title="难度" data-index="difficulty" width="100" align="center">
+          <a-table-column title="难度" data-index="difficulty" :width="100" align="center">
             <template #cell="{ record }">
               <a-tag :color="getDifficultyColor(record.difficulty)">
                 {{ record.difficulty || '未知' }}
@@ -110,13 +89,13 @@
             </template>
           </a-table-column>
 
-          <a-table-column title="通过率" width="100" align="center">
+          <a-table-column title="通过率" :width="100" align="center">
             <template #cell="{ record }">
               {{ getAcceptanceRate(record) }}%
             </template>
           </a-table-column>
 
-          <a-table-column title="创建时间" data-index="createTime" width="160">
+          <a-table-column title="创建时间" data-index="createTime" :width="160">
             <template #cell="{ record }">
               {{ formatDateTime(record.createTime) }}
             </template>
@@ -145,14 +124,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, withDefaults, defineProps, defineEmits } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { Message } from '@arco-design/web-vue'
 import { Service } from "../../../../generated"
 import type { QuestionVO, QuestionQueryRequest } from '../../../../generated'
-import moment from 'moment'
+import dayjs from '@/utils/dayjs'
 
 interface Props {
   selectedQuestions?: string[]
+  selectedQuestionItems?: QuestionVO[]
 }
 
 interface Emits {
@@ -161,19 +141,20 @@ interface Emits {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  selectedQuestions: () => []
+  selectedQuestions: () => [],
+  selectedQuestionItems: () => []
 })
 
 const emit = defineEmits<Emits>()
 
 // 数据状态
 const questions = ref<QuestionVO[]>([])
-const allSelectedQuestions = ref<Map<string, QuestionVO>>(new Map()) // 存储所有选中的题目
+const allSelectedQuestions = ref<Map<string, QuestionVO>>(new Map(props.selectedQuestionItems.filter(q => q.id != null).map(q => [String(q.id),q]))) // 存储所有选中的题目
 const loading = ref(false)
 const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
-const selectedKeys = ref<(string | number)[]>([...props.selectedQuestions])
+const selectedKeys = ref<(string | number)[]>(props.selectedQuestions.map(String))
 
 // 搜索参数
 const searchParams = reactive<QuestionQueryRequest>({
@@ -199,7 +180,7 @@ const loadQuestions = async () => {
     const response = await Service.listMyQuestionVoByPageUsingPost(params)
 
     if (response.code === 200 && response.data) {
-      questions.value = response.data.records || []
+      questions.value = (response.data.records || []).map((q: QuestionVO) => ({ ...q, id: String(q.id) as any }))
       total.value = response.data.total || 0
       
       console.log('📝 API返回的题目数据:')
@@ -413,13 +394,10 @@ const getDifficultyColor = (difficulty?: string) => {
   return colorMap[difficulty || ''] || 'gray'
 }
 
-const getAcceptanceRate = (_question: QuestionVO) => {
-  // TODO: 计算实际通过率
-  return Math.floor(Math.random() * 100)
-}
+const getAcceptanceRate = (question: QuestionVO) => question.submitNum ? Math.round((question.acceptedNum || 0) / question.submitNum * 100) : 0
 
 const formatDateTime = (dateTime?: string) => {
-  return dateTime ? moment(dateTime).format('YYYY-MM-DD') : '-'
+  return dateTime ? dayjs(dateTime).format('YYYY-MM-DD') : '-'
 }
 
 // 页面加载

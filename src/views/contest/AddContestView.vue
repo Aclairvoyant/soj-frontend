@@ -106,6 +106,7 @@
                     <a-date-picker
                       v-model="form.startTime"
                       format="YYYY-MM-DD HH:mm"
+                      value-format="YYYY-MM-DD HH:mm:ss"
                       show-time
                       style="width: 100%"
                       placeholder="选择开始时间"
@@ -116,7 +117,7 @@
                 <a-col :md="12" :xs="24">
                   <a-form-item field="endTime" label="结束时间">
                     <a-input
-                      :value="computedEndTime"
+                      :model-value="computedEndTime"
                       readonly
                       placeholder="将根据开始时间和时长自动计算"
                       style="width: 100%"
@@ -136,6 +137,7 @@
                     <a-date-picker
                       v-model="form.registerStartTime"
                       format="YYYY-MM-DD HH:mm"
+                      value-format="YYYY-MM-DD HH:mm:ss"
                       show-time
                       style="width: 100%"
                       placeholder="选择报名开始时间"
@@ -148,6 +150,7 @@
                     <a-date-picker
                       v-model="form.registerEndTime"
                       format="YYYY-MM-DD HH:mm"
+                      value-format="YYYY-MM-DD HH:mm:ss"
                       show-time
                       style="width: 100%"
                       placeholder="选择报名结束时间"
@@ -220,6 +223,7 @@
                     <a-date-picker
                       v-model="form.virtualStartTime"
                       format="YYYY-MM-DD HH:mm"
+                      value-format="YYYY-MM-DD HH:mm:ss"
                       show-time
                       style="width: 100%"
                       placeholder="选择虚拟参赛开始时间"
@@ -232,6 +236,7 @@
                     <a-date-picker
                       v-model="form.virtualEndTime"
                       format="YYYY-MM-DD HH:mm"
+                      value-format="YYYY-MM-DD HH:mm:ss"
                       show-time
                       style="width: 100%"
                       placeholder="选择虚拟参赛结束时间"
@@ -389,7 +394,8 @@
     >
       <QuestionSelector
         v-if="questionSelectorVisible"
-        :selected-questions="form.questions?.map((q: any) => q.questionId) || []"
+        :selected-questions="form.questions?.map((q: any) => String(q.questionId)) || []"
+        :selected-question-items="(form.questions as ContestQuestionWithOrder[]).map(q => ({ id:q.questionId, title:q.title }))"
         @confirm="handleQuestionSelect"
         @cancel="questionSelectorVisible = false"
       />
@@ -403,7 +409,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
 import { Service } from '../../../generated'
 import type { ContestAddRequest, ContestUpdateRequest, ContestQuestionVO, QuestionVO } from '../../../generated'
-import moment from 'moment'
+import dayjs from '@/utils/dayjs'
 import QuestionSelector from './components/QuestionSelector.vue'
 
 // Extended type for questions with sort order
@@ -423,6 +429,10 @@ const questionSelectorVisible = ref(false)
 // 存储选中题目的完整信息
 const selectedQuestionsMap = ref<Map<number, QuestionVO>>(new Map())
 const formRef = ref()
+const originalSchedule = ref<{ startTime?: string; endTime?: string; duration?: number }>()
+const unchangedSchedule = () => Boolean(isEdit.value && originalSchedule.value
+  && dayjs(form.startTime).valueOf() === dayjs(originalSchedule.value.startTime).valueOf()
+  && form.duration === originalSchedule.value.duration)
 
 // 表单数据
 const form = reactive<ContestAddRequest & { questions: ContestQuestionWithOrder[] }>({
@@ -445,7 +455,7 @@ const form = reactive<ContestAddRequest & { questions: ContestQuestionWithOrder[
 })
 
 // 表单验证规则
-const rules = {
+const rules: Record<string, import('@arco-design/web-vue').FieldRule[]> = {
   title: [
     { required: true, message: '请输入比赛标题' },
     { max: 100, message: '标题长度不能超过100字符' }
@@ -458,7 +468,7 @@ const rules = {
   ],
   duration: [
     { required: true, message: '请输入比赛时长' },
-    { type: 'number', min: 1, max: 1440, message: '比赛时长应在1-1440分钟之间' }
+    { type: 'number', min: 30, max: 1440, message: '比赛时长应在30-1440分钟之间' }
   ]
 }
 
@@ -476,26 +486,28 @@ const loadContestData = async () => {
         title: contest.title,
         description: contest.description,
         type: contest.contestType,
-        startTime: contest.startTime,
-        endTime: contest.endTime,
-        registerStartTime: contest.registerStartTime,
-        registerEndTime: contest.registerEndTime,
+        startTime: formatDateTime(contest.startTime || ''),
+        endTime: formatDateTime(contest.endTime || ''),
+        registerStartTime: formatDateTime(contest.registerStartTime || ''),
+        registerEndTime: formatDateTime(contest.registerEndTime || ''),
         duration: contest.endTime && contest.startTime
-          ? moment(contest.endTime).diff(moment(contest.startTime), 'minutes')
+          ? dayjs(contest.endTime).diff(dayjs(contest.startTime), 'minute')
           : 180,
         isPublic: contest.isPublic,
         maxParticipants: contest.maxParticipants,
         password: '', // 不回填密码
         penaltyTime: contest.penaltyTime,
         allowVirtual: contest.allowVirtual,
-        virtualStartTime: contest.virtualStartTime,
-        virtualEndTime: contest.virtualEndTime,
+        virtualStartTime: formatDateTime(contest.virtualStartTime || ''),
+        virtualEndTime: formatDateTime(contest.virtualEndTime || ''),
         questions: contest.questions?.map((q: ContestQuestionVO, index: number) => ({
+          ...q,
           questionId: q.questionId || 0,
           score: q.score || 100,
           sortOrder: q.sortOrder || index + 1
         } as ContestQuestionWithOrder)) || []
       })
+      originalSchedule.value = { startTime: form.startTime, endTime: form.endTime, duration: form.duration }
     }
   } catch (error) {
     console.error('加载比赛数据失败:', error)
@@ -524,7 +536,7 @@ const handleSubmit = async () => {
       return
     }
 
-    if (!form.duration || form.duration <= 0) {
+    if (form.duration == null || (!unchangedSchedule() && form.duration < 30) || form.duration > 1440) {
       Message.error('请输入比赛时长')
       return
     }
@@ -544,11 +556,12 @@ const handleSubmit = async () => {
     submitting.value = true
 
     // 计算结束时间
-    const startTime = moment(form.startTime)
-    const endTime = startTime.clone().add(form.duration, 'minutes')
+    const startTime = dayjs(form.startTime)
+    const endTime = unchangedSchedule() ? dayjs(originalSchedule.value?.endTime) : startTime.add(form.duration, 'minute')
 
     const requestData = {
       ...form,
+      password: form.password?.trim() || undefined,
       startTime: formatDateTime(form.startTime || ''),
       endTime: formatDateTime(endTime.toDate()),
       registerStartTime: form.registerStartTime ? formatDateTime(form.registerStartTime) : undefined,
@@ -571,6 +584,7 @@ const handleSubmit = async () => {
 
     if (response.code === 200) {
       Message.success(isEdit.value ? '比赛更新成功！' : '比赛创建成功！')
+      localStorage.removeItem(draftKey())
       router.push('/manage/contest')
     } else {
       Message.error(response.message || '操作失败')
@@ -586,8 +600,8 @@ const handleSubmit = async () => {
 // 计算结束时间
 const computedEndTime = computed(() => {
   if (!form.startTime || !form.duration) return ''
-  const startTime = moment(form.startTime)
-  const endTime = startTime.add(form.duration, 'minutes')
+  const startTime = dayjs(form.startTime)
+  const endTime = unchangedSchedule() ? dayjs(originalSchedule.value?.endTime) : startTime.add(form.duration, 'minute')
   return endTime.format('YYYY-MM-DD HH:mm')
 })
 
@@ -598,22 +612,22 @@ const validateTimes = () => {
     return false
   }
 
-  if (!form.duration || form.duration <= 0) {
+  if (form.duration == null || (!unchangedSchedule() && form.duration < 30) || form.duration > 1440) {
     Message.error('请输入有效的比赛时长')
     return false
   }
 
-  const startTime = moment(form.startTime)
-  const now = moment()
+  const startTime = dayjs(form.startTime)
+  const now = dayjs()
 
-  if (startTime.isBefore(now)) {
+  if (!isEdit.value && startTime.isBefore(now)) {
     Message.error('开始时间不能早于当前时间')
     return false
   }
 
   if (form.registerStartTime && form.registerEndTime) {
-    const regStart = moment(form.registerStartTime)
-    const regEnd = moment(form.registerEndTime)
+    const regStart = dayjs(form.registerStartTime)
+    const regEnd = dayjs(form.registerEndTime)
 
     if (regEnd.isBefore(regStart)) {
       Message.error('报名结束时间不能早于报名开始时间')
@@ -629,16 +643,18 @@ const validateTimes = () => {
   return true
 }
 
-// 保存草稿
+const draftKey = () => `contest-draft:${route.query.id || 'new'}`
 const handleSaveDraft = () => {
-  // TODO: 实现草稿保存功能
-  Message.info('草稿保存功能开发中')
+  try {
+    localStorage.setItem(draftKey(), JSON.stringify({ ...form, password: undefined }))
+    Message.success('草稿已保存在此浏览器')
+  } catch { Message.error('无法保存草稿，请检查浏览器存储空间') }
 }
-
-// 预览
-const handlePreview = () => {
-  // TODO: 实现预览功能
-  Message.info('预览功能开发中')
+const handlePreview = async () => {
+  const preview = document.querySelector('.preview-card') as HTMLElement | null
+  preview?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  preview?.setAttribute('tabindex', '-1')
+  preview?.focus({ preventScroll: true })
 }
 
 // 题目选择
@@ -647,47 +663,15 @@ const showQuestionSelector = () => {
 }
 
 const handleQuestionSelect = (questions: QuestionVO[]) => {
-  console.log('📦 AddContestView.handleQuestionSelect 被调用')
-  console.log('接收到的questions数量:', questions.length)
-  console.log('接收到的questions详情:', questions.map(q => ({ id: q.id, title: q.title })))
-  
-  if (questions.length === 0) {
-    console.log('⚠️ 接收到的questions数组为空！')
-    Message.warning('未选中任何题目')
-    return
-  }
-  
-  console.log('🔄 开始处理选中的题目...')
-  const newQuestions: ContestQuestionWithOrder[] = questions.map((q: QuestionVO, index: number) => {
-    console.log(`处理题目 ${index + 1}:`, { id: q.id, title: q.title })
-    
-    // 存储完整题目信息
-    if (q.id) {
-      console.log(`存储题目到selectedQuestionsMap:`, { id: q.id, title: q.title })
-      selectedQuestionsMap.value.set(q.id as any, q)
-    }
-
-    return {
-      questionId: q.id || 0,
-      score: 100, // 默认分值
-      sortOrder: (form.questions?.length || 0) + index + 1,
-      title: q.title
-    }
+  const existing = new Map(form.questions.map(q => [String(q.questionId), q]))
+  const selected = new Map<string, QuestionVO>()
+  questions.forEach(q => { if (q.id != null) selected.set(String(q.id), q) })
+  form.questions = [...selected.values()].map((question, index) => {
+    selectedQuestionsMap.value.set(question.id!, question)
+    return { ...existing.get(String(question.id)), questionId: question.id,
+      title: question.title, score: existing.get(String(question.id))?.score ?? 100, sortOrder: index + 1 }
   })
-  
-  console.log('处理后的newQuestions:', newQuestions.map(q => ({ questionId: q.questionId, title: q.title, sortOrder: q.sortOrder })))
-  
-  if (form.questions) {
-    console.log('添加前的form.questions数量:', form.questions.length)
-    form.questions.push(...newQuestions)
-    console.log('添加后的form.questions数量:', form.questions.length)
-  }
-  
   questionSelectorVisible.value = false
-  
-  const successMessage = `已成功添加 ${questions.length} 道题目`
-  console.log('✅ 成功消息:', successMessage)
-  Message.success(successMessage)
 }
 
 // 题目操作
@@ -737,31 +721,33 @@ const getContestTypeColor = (type?: number) => {
 
 const getQuestionTitle = (questionId: number) => {
   const question = selectedQuestionsMap.value.get(questionId)
-  return question?.title || `题目 ${questionId}`
+  return question?.title || (form.questions as ContestQuestionWithOrder[]).find(q => String(q.questionId) === String(questionId))?.title || `题目 ${questionId}`
 }
 
 const formatDateTime = (dateTime: string | Date) => {
   if (!dateTime) return ''
-  return moment(dateTime).format('YYYY-MM-DD HH:mm:ss')
+  return dayjs(dateTime).format('YYYY-MM-DD HH:mm:ss')
 }
 
 // 页面加载
-onMounted(() => {
-  if (isEdit.value) {
-    loadContestData()
-  }
+onMounted(async () => {
+  if (isEdit.value) await loadContestData()
+  try {
+    const draft = localStorage.getItem(draftKey())
+    if (draft) { Object.assign(form, JSON.parse(draft)); Message.info('已恢复本地草稿') }
+  } catch { localStorage.removeItem(draftKey()) }
 })
 </script>
 
 <style scoped lang="less">
 .add-contest-view {
   padding: 24px;
-  background: #f5f5f5;
+  background-color: var(--soj-bg-page);
   min-height: 100vh;
 }
 
 .page-header {
-  background: white;
+  background-color: var(--soj-bg-surface);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   margin-bottom: 24px;
@@ -772,7 +758,7 @@ onMounted(() => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: var(--soj-accent);
     color: white;
 
     .title-section {

@@ -10,10 +10,10 @@
 
       <!-- 搜索和筛选区域 -->
       <div class="search-section">
-        <a-row :gutter="16" align="middle">
+        <a-row :gutter="16" align="center">
           <a-col :span="6">
             <a-input
-              v-model:value="searchForm.userName"
+              v-model="searchForm.userName"
               placeholder="搜索用户名"
               allow-clear
               @press-enter="handleSearch"
@@ -26,7 +26,7 @@
 
           <a-col :span="6">
             <a-input
-              v-model:value="searchForm.userAccount"
+              v-model="searchForm.userAccount"
               placeholder="搜索用户账号"
               allow-clear
               @press-enter="handleSearch"
@@ -93,7 +93,7 @@
           :data="userList"
           :loading="loading"
           :pagination="pagination"
-          row-selection="rowSelection"
+          :row-selection="rowSelection"
           row-key="userId"
           @change="handleTableChange"
           @selection-change="handleSelectionChange"
@@ -167,7 +167,7 @@
       v-model:visible="permissionModalVisible"
       title="用户权限详情"
       width="1000px"
-      :footer="null"
+      :footer="false"
       class="permission-modal"
     >
       <div v-if="selectedUser" class="permission-detail">
@@ -227,9 +227,6 @@
                       {{ action.actionName }}
                     </a-tag>
                   </div>
-                  <p class="permission-description" v-if="action.description">
-                    {{ action.description }}
-                  </p>
                   <div class="permission-code">
                     <span class="code-label">权限代码:</span>
                     <code>{{ action.actionCode }}</code>
@@ -253,7 +250,7 @@
       v-model:visible="roleModalVisible"
       title="修改用户角色"
       @ok="handleRoleSubmit"
-      :confirm-loading="roleSubmitLoading"
+      :ok-loading="roleSubmitLoading"
     >
       <div v-if="selectedUser">
         <a-form :model="roleForm" layout="vertical">
@@ -307,7 +304,7 @@
       v-model:visible="showBatchModal"
       title="批量修改用户角色"
       @ok="handleBatchSubmit"
-      :confirm-loading="batchSubmitLoading"
+      :ok-loading="batchSubmitLoading"
     >
       <a-form :model="batchForm" layout="vertical">
         <a-form-item label="选中用户">
@@ -349,7 +346,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Message } from '@arco-design/web-vue'
+import { Message, Modal } from '@arco-design/web-vue'
 import {
   IconSearch,
   IconUser,
@@ -370,7 +367,7 @@ type UserPermissionData = UserPermissionVO
 const loading = ref(false)
 const userList = ref<UserPermissionData[]>([])
 const roleList = ref<any[]>([])  // 添加角色列表
-const selectedRowKeys = ref<string[]>([])
+const selectedRowKeys = ref<(string|number)[]>([])
 const permissionModalVisible = ref(false)
 const roleModalVisible = ref(false)
 const showBatchModal = ref(false)
@@ -402,9 +399,9 @@ const pagination = reactive({
   current: 1,
   pageSize: 10,
   total: 0,
-  showSizeChanger: true,
-  showQuickJumper: true,
-  showTotal: (total: number) => `共 ${total} 条记录`,
+  showPageSize: true,
+  showJumper: true,
+  showTotal: true,
 })
 
 // 表格列配置
@@ -433,16 +430,16 @@ const columns = [
     title: '操作',
     slotName: 'action',
     width: 200,
-    fixed: 'right',
+    fixed: 'right' as const,
   },
 ]
 
 // 行选择配置 - 按照官方文档
-const rowSelection = {
-  type: 'checkbox',
-  selectedRowKeys: selectedRowKeys,
+const rowSelection = computed(() => ({
+  type: 'checkbox' as const,
+  selectedRowKeys: selectedRowKeys.value,
   showCheckedAll: true,
-}
+}))
 
 // 计算属性
 const selectedUsers = computed(() => {
@@ -450,7 +447,7 @@ const selectedUsers = computed(() => {
 })
 
 // 工具方法
-const getRoleColor = (roleCode: string) => {
+const getRoleColor = (roleCode = '') => {
   const colorMap: Record<string, string> = {
     super_admin: 'red',
     admin: 'orange',
@@ -492,7 +489,7 @@ const handleTableChange = (pag: any) => {
   fetchUserList()
 }
 
-const handleSelectionChange = (selectedKeys: string[]) => {
+const handleSelectionChange = (selectedKeys: (string|number)[]) => {
   selectedRowKeys.value = selectedKeys
 }
 
@@ -582,8 +579,16 @@ const handleBatchSubmit = async () => {
 
     const response = await Service.batchUpdateUserRolesUsingPost(request)
 
-    if (response.code === 200) {
-      Message.success(`成功提交批量操作任务，涉及 ${selectedRowKeys.value.length} 个用户`)
+    if (response.code === 200 && response.data) {
+      const { succeeded, failed } = response.data
+      if (failed.length > 0) {
+        Modal.warning({
+          title: `已更新 ${succeeded.length} 个用户，${failed.length} 个未更新`,
+          content: failed.map(item => `${item.userId}：${item.reason}`).join('；'),
+        })
+      } else {
+        Message.success(`已更新 ${succeeded.length} 个用户的角色`)
+      }
       showBatchModal.value = false
       selectedRowKeys.value = []
       fetchUserList()
@@ -753,7 +758,7 @@ onMounted(() => {
   .permission-detail {
     .user-info-card {
       margin-bottom: 16px;
-      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      background: var(--soj-bg-page);
       border-radius: 12px;
       
       .user-header {
@@ -763,7 +768,7 @@ onMounted(() => {
         
         .user-avatar-section {
           .user-avatar {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            background: var(--soj-accent);
             color: white;
             font-weight: 600;
             font-size: 24px;
@@ -845,7 +850,7 @@ onMounted(() => {
             padding: 16px;
             
             .permission-card {
-              background: white;
+              background-color: var(--soj-bg-surface);
               border: 1px solid #e5e6eb;
               border-radius: 6px;
               padding: 12px;

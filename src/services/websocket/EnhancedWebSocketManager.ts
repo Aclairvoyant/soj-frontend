@@ -4,49 +4,56 @@ import { WebSocketMessageFormat } from '@/types/message';
 export class EnhancedMessageWebSocket {
   private ws: WebSocket | null = null;
   private reconnectAttempts = 0;
+  private reconnectTimer?: number;
   private maxReconnectAttempts = 5;
   private reconnectDelay = 1000;
   private maxReconnectDelay = 30000;
   private reconnectDecay = 1.5;
   private heartbeatInterval: number | null = null;
   private heartbeatDelay = 30000; // 30秒心跳
-  private userId: number | null = null;
+  private userId: number | string | null = null;
   private currentPath = ''; // 记录当前连接路径用于重连
   
   // 事件监听器
   private messageHandlers: Map<string, Set<(data: any) => void>> = new Map();
   
   constructor(private baseUrl: string = '') {
-    // 根据协议选择ws或wss
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    
-    // 智能端口映射：前端开发服务器通常在8080，后端在8081
-    const host = window.location.hostname;
-    let port = '8081'; // 默认后端端口
-    
-    // 如果是开发环境，尝试连接到8081端口
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      port = '8081';
-    } else {
-      // 生产环境使用相同端口
-      port = window.location.port || (protocol === 'wss:' ? '443' : '80');
+    this.baseUrl = baseUrl || EnhancedMessageWebSocket.resolveWsBaseUrl();
+  }
+
+  private static resolveWsBaseUrl(): string {
+    const explicitWsUrl = import.meta.env.VITE_WS_BASE_URL;
+    if (explicitWsUrl) {
+      return explicitWsUrl.replace(/\/+$/, '');
     }
-    
-    this.baseUrl = baseUrl || `${protocol}//${host}:${port}`;
+
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+    if (apiBaseUrl) {
+      try {
+        const parsed = new URL(apiBaseUrl, window.location.origin);
+        const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${wsProtocol}//${parsed.host}`;
+      } catch {
+        // Fallback to current window origin below
+      }
+    }
+
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${window.location.host}`;
   }
   
   /**
    * 设置用户ID
    */
-  setUserId(userId: number): void {
+  setUserId(userId: number | string): void {
     this.userId = userId;
   }
   
   /**
    * 连接通用WebSocket
    */
-  connectGeneral(userId?: number): void {
-    if (userId) {
+  connectGeneral(userId?: number | string): void {
+    if (userId !== undefined && userId !== null) {
       this.setUserId(userId);
     }
     
@@ -60,8 +67,8 @@ export class EnhancedMessageWebSocket {
   /**
    * 连接比赛WebSocket
    */
-  connectContest(contestId: number, userId?: number): void {
-    if (userId) {
+  connectContest(contestId: number | string, userId?: number | string): void {
+    if (userId !== undefined && userId !== null) {
       this.setUserId(userId);
     }
     
@@ -76,11 +83,12 @@ export class EnhancedMessageWebSocket {
    * 建立WebSocket连接
    */
   private connect(path: string): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      return;
-    }
-    
-    this.currentPath = path; // 记录路径用于重连
+    if (this.currentPath === path && this.ws &&
+        (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
+    if (this.currentPath !== path) this.stopConnection();
+    this.currentPath = path;
+    window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
     
     try {
       const url = `${this.baseUrl}${path}`;
@@ -219,6 +227,7 @@ export class EnhancedMessageWebSocket {
    * 安排重连
    */
   private scheduleReconnect(): void {
+    if (!this.currentPath || this.reconnectTimer !== undefined) return;
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
       console.error('WebSocket重连次数超过限制，停止重连');
       this.emit('reconnectFailed');
@@ -229,10 +238,10 @@ export class EnhancedMessageWebSocket {
     
     console.log(`${this.reconnectDelay}ms后进行第${this.reconnectAttempts}次重连`);
     
-    setTimeout(() => {
-      if (this.ws?.readyState !== WebSocket.OPEN) {
-        this.connect(this.currentPath); // 使用记录的路径重连
-      }
+    const path = this.currentPath;
+    this.reconnectTimer = window.setTimeout(() => {
+      this.reconnectTimer = undefined;
+      if (path === this.currentPath) this.connect(path);
     }, this.reconnectDelay);
   }
   
@@ -279,7 +288,7 @@ export class EnhancedMessageWebSocket {
   private showSystemNotification(data: any): void {
     // 系统广播使用更醒目的通知方式
     if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification('🔔 ' + data.title, {
+      new Notification(data.title || '新消息通知', {
         body: data.content,
         icon: '/favicon.ico',
         tag: 'system-broadcast',
@@ -359,13 +368,20 @@ export class EnhancedMessageWebSocket {
    * 手动断开连接
    */
   disconnect(): void {
+    this.stopConnection();
+    this.userId = null;
+  }
+
+  private stopConnection(): void {
+    window.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
+    this.currentPath = '';
     this.stopHeartbeat();
-    
     if (this.ws) {
+      this.ws.onopen = this.ws.onmessage = this.ws.onclose = this.ws.onerror = null;
       this.ws.close(1000, '用户主动断开连接');
       this.ws = null;
     }
-    
     this.reconnectAttempts = 0;
     this.reconnectDelay = 1000;
   }

@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { AlertOperationRequest } from '../models/AlertOperationRequest';
 import type { AnnouncementAddRequest } from '../models/AnnouncementAddRequest';
 import type { AnnouncementQueryRequest } from '../models/AnnouncementQueryRequest';
 import type { AnnouncementUpdateRequest } from '../models/AnnouncementUpdateRequest';
@@ -12,7 +13,9 @@ import type { BaseResponse_ContestQuestionVO_ } from '../models/BaseResponse_Con
 import type { BaseResponse_ContestRankingVO_ } from '../models/BaseResponse_ContestRankingVO_';
 import type { BaseResponse_ContestSubmission_ } from '../models/BaseResponse_ContestSubmission_';
 import type { BaseResponse_ContestVO_ } from '../models/BaseResponse_ContestVO_';
+import type { BaseResponse_DistributedBalanceConfig_ } from '../models/BaseResponse_DistributedBalanceConfig_';
 import type { BaseResponse_int_ } from '../models/BaseResponse_int_';
+import type { BaseResponse_JudgeNodeVO_ } from '../models/BaseResponse_JudgeNodeVO_';
 import type { BaseResponse_List_ACMContestRankingVO_ } from '../models/BaseResponse_List_ACMContestRankingVO_';
 import type { BaseResponse_List_Announcement_ } from '../models/BaseResponse_List_Announcement_';
 import type { BaseResponse_List_ContestQuestionVO_ } from '../models/BaseResponse_List_ContestQuestionVO_';
@@ -20,7 +23,11 @@ import type { BaseResponse_List_ContestRankingVO_ } from '../models/BaseResponse
 import type { BaseResponse_List_ContestRegistrationVO_ } from '../models/BaseResponse_List_ContestRegistrationVO_';
 import type { BaseResponse_List_ContestSubmission_ } from '../models/BaseResponse_List_ContestSubmission_';
 import type { BaseResponse_List_ContestVO_ } from '../models/BaseResponse_List_ContestVO_';
+import type { BaseResponse_List_DistributedBalanceConfig_ } from '../models/BaseResponse_List_DistributedBalanceConfig_';
+import type { BaseResponse_List_DistributedNodeMonitor_ } from '../models/BaseResponse_List_DistributedNodeMonitor_';
 import type { BaseResponse_List_IOIContestRankingVO_ } from '../models/BaseResponse_List_IOIContestRankingVO_';
+import type { BaseResponse_List_JudgeNodeVO_ } from '../models/BaseResponse_List_JudgeNodeVO_';
+import type { BaseResponse_List_Map_string_object_ } from '../models/BaseResponse_List_Map_string_object_';
 import type { BaseResponse_List_OIContestRankingVO_ } from '../models/BaseResponse_List_OIContestRankingVO_';
 import type { BaseResponse_List_PermissionActionVO_ } from '../models/BaseResponse_List_PermissionActionVO_';
 import type { BaseResponse_List_PermissionModuleVO_ } from '../models/BaseResponse_List_PermissionModuleVO_';
@@ -32,15 +39,22 @@ import type { BaseResponse_List_QuestionCommentVO_ } from '../models/BaseRespons
 import type { BaseResponse_List_QuestionSolve_ } from '../models/BaseResponse_List_QuestionSolve_';
 import type { BaseResponse_List_QuestionVO_ } from '../models/BaseResponse_List_QuestionVO_';
 import type { BaseResponse_List_RoleManagementVO_ } from '../models/BaseResponse_List_RoleManagementVO_';
+import type { BaseResponse_List_string_ } from '../models/BaseResponse_List_string_';
 import type { BaseResponse_List_UserRatingHistoryVO_ } from '../models/BaseResponse_List_UserRatingHistoryVO_';
 import type { BaseResponse_List_UserRatingVO_ } from '../models/BaseResponse_List_UserRatingVO_';
 import type { BaseResponse_List_VirtualParticipationVO_ } from '../models/BaseResponse_List_VirtualParticipationVO_';
 import type { BaseResponse_LoginUserVO_ } from '../models/BaseResponse_LoginUserVO_';
 import type { BaseResponse_long_ } from '../models/BaseResponse_long_';
 import type { BaseResponse_Map_string_object_ } from '../models/BaseResponse_Map_string_object_';
+import type { BaseResponse_Map_string_string_ } from '../models/BaseResponse_Map_string_string_';
+import type { BaseResponse_object_ } from '../models/BaseResponse_object_';
 import type { BaseResponse_Page_AnnouncementVO_ } from '../models/BaseResponse_Page_AnnouncementVO_';
 import type { BaseResponse_Page_ContestSubmission_ } from '../models/BaseResponse_Page_ContestSubmission_';
 import type { BaseResponse_Page_ContestVO_ } from '../models/BaseResponse_Page_ContestVO_';
+import type { BaseResponse_Page_DistributedBalanceConfig_ } from '../models/BaseResponse_Page_DistributedBalanceConfig_';
+import type { BaseResponse_Page_DistributedJudgeTaskRecord_ } from '../models/BaseResponse_Page_DistributedJudgeTaskRecord_';
+import type { BaseResponse_Page_DistributedSystemAlert_ } from '../models/BaseResponse_Page_DistributedSystemAlert_';
+import type { BaseResponse_Page_JudgeNodeVO_ } from '../models/BaseResponse_Page_JudgeNodeVO_';
 import type { BaseResponse_Page_PostVO_ } from '../models/BaseResponse_Page_PostVO_';
 import type { BaseResponse_Page_ProblemSetVO_ } from '../models/BaseResponse_Page_ProblemSetVO_';
 import type { BaseResponse_Page_Question_ } from '../models/BaseResponse_Page_Question_';
@@ -55,20 +69,27 @@ import type { BaseResponse_ProblemSetProgressStat_ } from '../models/BaseRespons
 import type { BaseResponse_ProblemSetVO_ } from '../models/BaseResponse_ProblemSetVO_';
 import type { BaseResponse_Question_ } from '../models/BaseResponse_Question_';
 import type { BaseResponse_QuestionRunResultVO_ } from '../models/BaseResponse_QuestionRunResultVO_';
-import type { BaseResponse_QuestionSubmit_ } from '../models/BaseResponse_QuestionSubmit_';
 import type { BaseResponse_QuestionVO_ } from '../models/BaseResponse_QuestionVO_';
 import type { BaseResponse_string_ } from '../models/BaseResponse_string_';
+import type { BaseResponse_TaskQueueConfig_ } from '../models/BaseResponse_TaskQueueConfig_';
+import type { BaseResponse_TaskQueueStats_ } from '../models/BaseResponse_TaskQueueStats_';
 import type { BaseResponse_User_ } from '../models/BaseResponse_User_';
 import type { BaseResponse_UserPermissionVO_ } from '../models/BaseResponse_UserPermissionVO_';
 import type { BaseResponse_UserRatingVO_ } from '../models/BaseResponse_UserRatingVO_';
 import type { BaseResponse_UserVO_ } from '../models/BaseResponse_UserVO_';
 import type { BaseResponse_VirtualParticipationVO_ } from '../models/BaseResponse_VirtualParticipationVO_';
+import type { BatchAlertRequest } from '../models/BatchAlertRequest';
 import type { BatchRoleUpdateRequest } from '../models/BatchRoleUpdateRequest';
 import type { ContestAddRequest } from '../models/ContestAddRequest';
 import type { ContestQueryRequest } from '../models/ContestQueryRequest';
 import type { ContestRegisterRequest } from '../models/ContestRegisterRequest';
 import type { ContestUpdateRequest } from '../models/ContestUpdateRequest';
+import type { CreateTestAlertRequest } from '../models/CreateTestAlertRequest';
 import type { DeleteRequest } from '../models/DeleteRequest';
+import type { DistributedBalanceConfig } from '../models/DistributedBalanceConfig';
+import type { NodeQueryRequest } from '../models/NodeQueryRequest';
+import type { NodeRegisterRequest } from '../models/NodeRegisterRequest';
+import type { NodeUpdateRequest } from '../models/NodeUpdateRequest';
 import type { PermissionCheckRequest } from '../models/PermissionCheckRequest';
 import type { PostAddRequest } from '../models/PostAddRequest';
 import type { PostCommentAddRequest } from '../models/PostCommentAddRequest';
@@ -86,13 +107,15 @@ import type { QuestionCommentAddRequest } from '../models/QuestionCommentAddRequ
 import type { QuestionEditRequest } from '../models/QuestionEditRequest';
 import type { QuestionQueryRequest } from '../models/QuestionQueryRequest';
 import type { QuestionRunRequest } from '../models/QuestionRunRequest';
-import type { QuestionSolve } from '../models/QuestionSolve';
 import type { QuestionSubmitAddRequest } from '../models/QuestionSubmitAddRequest';
 import type { QuestionSubmitQueryRequest } from '../models/QuestionSubmitQueryRequest';
 import type { QuestionUpdateRequest } from '../models/QuestionUpdateRequest';
 import type { RoleAddRequest } from '../models/RoleAddRequest';
 import type { RolePermissionConfigRequest } from '../models/RolePermissionConfigRequest';
 import type { RoleUpdateRequest } from '../models/RoleUpdateRequest';
+import type { TaskListRequest } from '../models/TaskListRequest';
+import type { TaskOperationRequest } from '../models/TaskOperationRequest';
+import type { TaskQueueConfig } from '../models/TaskQueueConfig';
 import type { UserAddRequest } from '../models/UserAddRequest';
 import type { UserForgetPasswordRequest } from '../models/UserForgetPasswordRequest';
 import type { UserLoginByMailRequest } from '../models/UserLoginByMailRequest';
@@ -106,53 +129,6 @@ import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class Service {
-    /**
-     * 微信公众号接口校验
-     * @param echostr echostr
-     * @param nonce nonce
-     * @param signature signature
-     * @param timestamp timestamp
-     * @returns string OK
-     * @throws ApiError
-     */
-    public static checkUsingGet(
-        echostr?: string,
-        nonce?: string,
-        signature?: string,
-        timestamp?: string,
-    ): CancelablePromise<string> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/',
-            query: {
-                'echostr': echostr,
-                'nonce': nonce,
-                'signature': signature,
-                'timestamp': timestamp,
-            },
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
-     * 接收微信公众号消息
-     * @returns any OK
-     * @throws ApiError
-     */
-    public static receiveMessageUsingPost(): CancelablePromise<any> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/',
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
     /**
      * 新增公告 (仅管理员)
      * @param announcementAddRequest announcementAddRequest
@@ -201,8 +177,14 @@ export class Service {
      * @returns BaseResponse_AnnouncementVO_ OK
      * @throws ApiError
      */
+    public static getManagedAnnouncement(id: number | string): CancelablePromise<BaseResponse_AnnouncementVO_> {
+        return __request(OpenAPI, { method: 'GET', url: '/api/announcement/manage/get', query: { id } });
+    }
+    public static listManagedAnnouncements(query: AnnouncementQueryRequest): CancelablePromise<BaseResponse_Page_AnnouncementVO_> {
+        return __request(OpenAPI, { method: 'POST', url: '/api/announcement/manage/page', body: query });
+    }
     public static getAnnouncementVoByIdUsingGet(
-        id?: number,
+        id?: number | string,
     ): CancelablePromise<BaseResponse_AnnouncementVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -306,7 +288,7 @@ export class Service {
     public static doCheckinUsingPost(): CancelablePromise<BaseResponse_boolean_ | any> {
         return __request(OpenAPI, {
             method: 'POST',
-            url: '/api/api/checkin/do',
+            url: '/api/checkin/do',
             errors: {
                 401: `Unauthorized`,
                 403: `Forbidden`,
@@ -322,7 +304,268 @@ export class Service {
     public static getCheckinListUsingGet(): CancelablePromise<BaseResponse_Map_string_object_> {
         return __request(OpenAPI, {
             method: 'GET',
-            url: '/api/api/checkin/list',
+            url: '/api/checkin/list',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 新增配置
+     * @param config config
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static addConfigUsingPost(
+        config: DistributedBalanceConfig,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/balance/config/add',
+            body: config,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 批量新增或更新配置
+     * @param configs configs
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static batchSaveOrUpdateConfigsUsingPost(
+        configs: Array<DistributedBalanceConfig>,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/balance/config/batch',
+            body: configs,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 删除配置
+     * @param deleteRequest deleteRequest
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static deleteConfigUsingPost(
+        deleteRequest: DeleteRequest,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/balance/config/delete',
+            body: deleteRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 批量删除配置
+     * @param ids ids
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static batchDeleteConfigsUsingPost(
+        ids: Array<number>,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/balance/config/delete/batch',
+            body: ids,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 根据配置键删除配置
+     * @param configKey configKey
+     * @returns BaseResponse_boolean_ OK
+     * @throws ApiError
+     */
+    public static deleteConfigByKeyUsingDelete(
+        configKey: string,
+    ): CancelablePromise<BaseResponse_boolean_> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/distributed/balance/config/key/{configKey}',
+            path: {
+                'configKey': configKey,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+            },
+        });
+    }
+    /**
+     * 根据配置类型查询配置键值对映射
+     * @param configType configType
+     * @returns BaseResponse_Map_string_string_ OK
+     * @throws ApiError
+     */
+    public static getConfigMapByTypeUsingGet(
+        configType: string,
+    ): CancelablePromise<BaseResponse_Map_string_string_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/config/map/{configType}',
+            path: {
+                'configType': configType,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 分页查询配置
+     * @param configKey 配置键
+     * @param configType 配置类型
+     * @param current 当前页
+     * @param size 页大小
+     * @returns BaseResponse_Page_DistributedBalanceConfig_ OK
+     * @throws ApiError
+     */
+    public static getConfigPageUsingGet(
+        configKey?: string,
+        configType?: string,
+        current: number = 1,
+        size: number = 10,
+    ): CancelablePromise<BaseResponse_Page_DistributedBalanceConfig_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/config/page',
+            query: {
+                'configKey': configKey,
+                'configType': configType,
+                'current': current,
+                'size': size,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 根据配置类型查询配置列表
+     * @param configType configType
+     * @returns BaseResponse_List_DistributedBalanceConfig_ OK
+     * @throws ApiError
+     */
+    public static getConfigsByTypeUsingGet(
+        configType: string,
+    ): CancelablePromise<BaseResponse_List_DistributedBalanceConfig_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/config/type/{configType}',
+            path: {
+                'configType': configType,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取所有配置类型
+     * @returns BaseResponse_List_string_ OK
+     * @throws ApiError
+     */
+    public static getAllConfigTypesUsingGet(): CancelablePromise<BaseResponse_List_string_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/config/types',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 更新配置
+     * @param config config
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static updateConfigUsingPost(
+        config: DistributedBalanceConfig,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/balance/config/update',
+            body: config,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 根据配置键查询配置值
+     * @param configKey configKey
+     * @returns BaseResponse_string_ OK
+     * @throws ApiError
+     */
+    public static getConfigValueUsingGet(
+        configKey: string,
+    ): CancelablePromise<BaseResponse_string_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/config/value/{configKey}',
+            path: {
+                'configKey': configKey,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 根据ID查询配置
+     * @param id id
+     * @returns BaseResponse_DistributedBalanceConfig_ OK
+     * @throws ApiError
+     */
+    public static getConfigByIdUsingGet(
+        id: number | string,
+    ): CancelablePromise<BaseResponse_DistributedBalanceConfig_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/config/{id}',
+            path: {
+                'id': id,
+            },
             errors: {
                 401: `Unauthorized`,
                 403: `Forbidden`,
@@ -405,7 +648,7 @@ export class Service {
      * @throws ApiError
      */
     public static getContestByIdUsingGet(
-        id: number,
+        id: number | string,
     ): CancelablePromise<BaseResponse_ContestVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1060,7 +1303,7 @@ export class Service {
      */
     public static getUserRankPositionUsingGet(
         contestId: number,
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_int_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1085,7 +1328,7 @@ export class Service {
      */
     public static getUserRankingUsingGet(
         contestId: number,
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_ContestRankingVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1279,7 +1522,7 @@ export class Service {
      * @throws ApiError
      */
     public static getContestStatsUsingGet(
-        id: number,
+        id: number | string,
     ): CancelablePromise<BaseResponse_ContestVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1303,7 +1546,7 @@ export class Service {
      * @throws ApiError
      */
     public static batchUpdateContestStatusUsingPost(
-        contestIds: Array<number>,
+        contestIds: Array<number | string>,
         status: number,
     ): CancelablePromise<BaseResponse_boolean_ | any> {
         return __request(OpenAPI, {
@@ -1361,9 +1604,10 @@ export class Service {
         contestId: number,
         current: number = 1,
         language?: string,
-        questionId?: number,
+        questionId?: number | string,
         size: number = 20,
         status?: number,
+        username?: string,
     ): CancelablePromise<BaseResponse_Page_ContestSubmission_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1377,6 +1621,7 @@ export class Service {
                 'questionId': questionId,
                 'size': size,
                 'status': status,
+                'username': username,
             },
             errors: {
                 401: `Unauthorized`,
@@ -1394,7 +1639,7 @@ export class Service {
      */
     public static getUserBestSubmissionUsingGet(
         contestId: number,
-        questionId: number,
+        questionId: number | string,
     ): CancelablePromise<BaseResponse_ContestSubmission_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1439,7 +1684,7 @@ export class Service {
      * @throws ApiError
      */
     public static getSubmissionDetailUsingGet(
-        submissionId: number,
+        submissionId: number | string,
     ): CancelablePromise<BaseResponse_ContestSubmission_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1492,7 +1737,7 @@ export class Service {
     public static getMySubmissionsUsingGet(
         contestId: number,
         current: number = 1,
-        questionId?: number,
+        questionId?: number | string,
         size: number = 10,
     ): CancelablePromise<BaseResponse_Page_ContestSubmission_> {
         return __request(OpenAPI, {
@@ -1522,7 +1767,7 @@ export class Service {
      */
     public static getQuestionSubmissionsUsingGet(
         contestId: number,
-        questionId: number,
+        questionId: number | string,
     ): CancelablePromise<BaseResponse_List_ContestSubmission_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1783,6 +2028,8 @@ export class Service {
      */
     public static startVirtualParticipationUsingPost(
         contestId: number,
+        password?: string,
+        duration?: number,
     ): CancelablePromise<BaseResponse_VirtualParticipationVO_ | any> {
         return __request(OpenAPI, {
             method: 'POST',
@@ -1790,6 +2037,7 @@ export class Service {
             path: {
                 'contestId': contestId,
             },
+            query: { password, duration },
             errors: {
                 401: `Unauthorized`,
                 403: `Forbidden`,
@@ -1826,7 +2074,7 @@ export class Service {
      * @throws ApiError
      */
     public static getUserVirtualParticipationCountUsingGet(
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_int_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1850,7 +2098,7 @@ export class Service {
      */
     public static getContestQuestionUsingGet(
         contestId: number,
-        questionId: number,
+        questionId: number | string,
     ): CancelablePromise<BaseResponse_ContestQuestionVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -1933,6 +2181,1000 @@ export class Service {
         });
     }
     /**
+     * 批量处理告警
+     * @param batchRequest batchRequest
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static batchHandleAlertsUsingPost(
+        batchRequest: BatchAlertRequest,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/alert/batch/handle',
+            body: batchRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 批量忽略告警
+     * @param batchRequest batchRequest
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static batchIgnoreAlertsUsingPost(
+        batchRequest: BatchAlertRequest,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/alert/batch/ignore',
+            body: batchRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取告警枚举值
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getAlertEnumsUsingGet(): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/alert/enums',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 处理告警
+     * @param alertId alertId
+     * @param operationRequest operationRequest
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static handleAlertUsingPost(
+        alertId: number | string,
+        operationRequest?: AlertOperationRequest,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/alert/handle/{alertId}',
+            path: {
+                'alertId': alertId,
+            },
+            body: operationRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 忽略告警
+     * @param alertId alertId
+     * @param operationRequest operationRequest
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static ignoreAlertUsingPost(
+        alertId: number | string,
+        operationRequest?: AlertOperationRequest,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/alert/ignore/{alertId}',
+            path: {
+                'alertId': alertId,
+            },
+            body: operationRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 分页获取告警列表
+     * @param alertLevel alertLevel
+     * @param alertType alertType
+     * @param current current
+     * @param nodeId nodeId
+     * @param pageSize pageSize
+     * @param status status
+     * @returns BaseResponse_Page_DistributedSystemAlert_ OK
+     * @throws ApiError
+     */
+    public static getAlertListUsingGet(
+        alertLevel?: number,
+        alertType?: string,
+        current: number = 1,
+        nodeId?: string,
+        pageSize: number = 10,
+        status?: number,
+    ): CancelablePromise<BaseResponse_Page_DistributedSystemAlert_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/alert/list',
+            query: {
+                'alertLevel': alertLevel,
+                'alertType': alertType,
+                'current': current,
+                'nodeId': nodeId,
+                'pageSize': pageSize,
+                'status': status,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取告警统计数据
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getAlertStatsUsingGet(): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/alert/stats',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取节点告警统计
+     * @param nodeId nodeId
+     * @returns BaseResponse_List_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getAlertStatsByNodeIdUsingGet(
+        nodeId: string,
+    ): CancelablePromise<BaseResponse_List_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/alert/stats/node/{nodeId}',
+            path: {
+                'nodeId': nodeId,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取时间范围内的告警统计
+     * @param endTime endTime
+     * @param startTime startTime
+     * @returns BaseResponse_List_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getAlertStatsByTimeRangeUsingGet(
+        endTime: string,
+        startTime: string,
+    ): CancelablePromise<BaseResponse_List_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/alert/stats/range',
+            query: {
+                'endTime': endTime,
+                'startTime': startTime,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 创建测试告警
+     * @param testAlertRequest testAlertRequest
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static createTestAlertUsingPost(
+        testAlertRequest: CreateTestAlertRequest,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/alert/test/create',
+            body: testAlertRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取告警详情
+     * @param alertId alertId
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getAlertDetailUsingGet(
+        alertId: number | string,
+    ): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/alert/{alertId}',
+            path: {
+                'alertId': alertId,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 批量测试策略
+     * @param strategyName strategyName
+     * @param language language
+     * @param testCount testCount
+     * @returns BaseResponse_Map_string_object_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static batchTestStrategyUsingPost(
+        strategyName: string,
+        language?: string,
+        testCount: number = 10,
+    ): CancelablePromise<BaseResponse_Map_string_object_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/balance/batch-test',
+            query: {
+                'language': language,
+                'strategyName': strategyName,
+                'testCount': testCount,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取所有负载均衡策略
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getAllStrategiesUsingGet(): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/strategies',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取策略详情
+     * @param strategyName strategyName
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getStrategyDetailUsingGet(
+        strategyName: string,
+    ): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/balance/strategy/{strategyName}',
+            path: {
+                'strategyName': strategyName,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 测试负载均衡策略
+     * @param strategyName strategyName
+     * @param language language
+     * @param taskId taskId
+     * @returns BaseResponse_Map_string_object_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static testStrategyUsingPost(
+        strategyName: string,
+        language?: string,
+        taskId?: number | string,
+    ): CancelablePromise<BaseResponse_Map_string_object_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/balance/test',
+            query: {
+                'language': language,
+                'strategyName': strategyName,
+                'taskId': taskId,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 清理过期监控数据
+     * @param retentionDays retentionDays
+     * @returns BaseResponse_Map_string_object_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static cleanupExpiredDataUsingPost(
+        retentionDays: number = 7,
+    ): CancelablePromise<BaseResponse_Map_string_object_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/monitor/cleanup',
+            query: {
+                'retentionDays': retentionDays,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 手动触发监控数据收集
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static manualCollectMonitorDataUsingPost(): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/monitor/collect',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取节点历史监控数据
+     * @param nodeId nodeId
+     * @param limit limit
+     * @returns BaseResponse_List_DistributedNodeMonitor_ OK
+     * @throws ApiError
+     */
+    public static getNodeHistoryMonitorDataUsingGet(
+        nodeId: string,
+        limit: number = 100,
+    ): CancelablePromise<BaseResponse_List_DistributedNodeMonitor_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/monitor/history/{nodeId}',
+            path: {
+                'nodeId': nodeId,
+            },
+            query: {
+                'limit': limit,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取指定时间范围的监控数据
+     * @param endTime endTime
+     * @param nodeId nodeId
+     * @param startTime startTime
+     * @returns BaseResponse_List_DistributedNodeMonitor_ OK
+     * @throws ApiError
+     */
+    public static getMonitorDataByTimeRangeUsingGet(
+        endTime: string,
+        nodeId: string,
+        startTime: string,
+    ): CancelablePromise<BaseResponse_List_DistributedNodeMonitor_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/monitor/range/{nodeId}',
+            path: {
+                'nodeId': nodeId,
+            },
+            query: {
+                'endTime': endTime,
+                'startTime': startTime,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取所有节点实时监控数据
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getRealtimeMonitorDataUsingGet(): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/monitor/realtime',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取指定节点实时监控数据
+     * @param nodeId nodeId
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getNodeRealtimeMonitorDataUsingGet(
+        nodeId: string,
+    ): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/monitor/realtime/{nodeId}',
+            path: {
+                'nodeId': nodeId,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取监控统计数据
+     * @returns BaseResponse_Map_string_object_ OK
+     * @throws ApiError
+     */
+    public static getMonitorStatsUsingGet(): CancelablePromise<BaseResponse_Map_string_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/monitor/stats',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 创建节点
+     * @param nodeRegisterRequest nodeRegisterRequest
+     * @returns BaseResponse_long_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    /** Read-only HTTP probe; never writes a node heartbeat. */
+    public static pingNodeUsingPost(nodeId: string): CancelablePromise<BaseResponse_boolean_> {
+        return __request(OpenAPI, { method: 'POST', url: '/api/distributed/node/ping', query: { nodeId } });
+    }
+    public static addNodeUsingPost(
+        nodeRegisterRequest: NodeRegisterRequest,
+    ): CancelablePromise<BaseResponse_long_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/add',
+            body: nodeRegisterRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 删除节点
+     * @param deleteRequest deleteRequest
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static deleteNodeUsingPost(
+        deleteRequest: DeleteRequest,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/delete',
+            body: deleteRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取异常节点列表
+     * @returns BaseResponse_List_JudgeNodeVO_ OK
+     * @throws ApiError
+     */
+    public static getErrorNodesUsingGet(): CancelablePromise<BaseResponse_List_JudgeNodeVO_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/node/error',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 根据id获取节点
+     * @param id id
+     * @returns BaseResponse_JudgeNodeVO_ OK
+     * @throws ApiError
+     */
+    public static getNodeByIdUsingGet(
+        id?: number | string,
+    ): CancelablePromise<BaseResponse_JudgeNodeVO_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/node/get',
+            query: {
+                'id': id,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 节点心跳上报
+     * @param nodeId nodeId
+     * @param activeTasks activeTasks
+     * @param cpuUsage cpuUsage
+     * @param diskUsage diskUsage
+     * @param memoryUsage memoryUsage
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static heartbeatUsingPost(
+        nodeId: string,
+        activeTasks?: number,
+        cpuUsage?: number,
+        diskUsage?: number,
+        memoryUsage?: number,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/heartbeat',
+            query: {
+                'activeTasks': activeTasks,
+                'cpuUsage': cpuUsage,
+                'diskUsage': diskUsage,
+                'memoryUsage': memoryUsage,
+                'nodeId': nodeId,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 分页获取节点列表
+     * @param nodeQueryRequest nodeQueryRequest
+     * @returns BaseResponse_Page_JudgeNodeVO_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static listNodeByPageUsingPost(
+        nodeQueryRequest: NodeQueryRequest,
+    ): CancelablePromise<BaseResponse_Page_JudgeNodeVO_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/list/page',
+            body: nodeQueryRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 强制下线节点
+     * @param nodeId nodeId
+     * @param reason reason
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static offlineNodeUsingPost(
+        nodeId: string,
+        reason?: string,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/offline',
+            query: {
+                'nodeId': nodeId,
+                'reason': reason,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取在线节点列表
+     * @returns BaseResponse_List_JudgeNodeVO_ OK
+     * @throws ApiError
+     */
+    public static getOnlineNodesUsingGet(): CancelablePromise<BaseResponse_List_JudgeNodeVO_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/node/online',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 手动恢复异常节点
+     * @param nodeId nodeId
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static recoverErrorNodeUsingPost(
+        nodeId: string,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/recover',
+            query: {
+                'nodeId': nodeId,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 批量恢复异常节点
+     * @param nodeIds nodeIds
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static batchRecoverErrorNodesUsingPost(
+        nodeIds: Array<string>,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/recover/batch',
+            body: nodeIds,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 启用/禁用节点
+     * @param enabled enabled
+     * @param nodeId nodeId
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static toggleNodeUsingPost(
+        enabled: boolean,
+        nodeId: string,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/toggle',
+            query: {
+                'enabled': enabled,
+                'nodeId': nodeId,
+            },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 更新节点
+     * @param nodeUpdateRequest nodeUpdateRequest
+     * @returns BaseResponse_boolean_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static updateNodeUsingPost(
+        nodeUpdateRequest: NodeUpdateRequest,
+    ): CancelablePromise<BaseResponse_boolean_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/node/update',
+            body: nodeUpdateRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 取消任务
+     * @param taskOperationRequest taskOperationRequest
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static cancelTaskUsingPost(
+        taskOperationRequest: TaskOperationRequest,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/cancel',
+            body: taskOperationRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 分页获取任务列表
+     * @param taskListRequest taskListRequest
+     * @returns BaseResponse_Page_DistributedJudgeTaskRecord_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static getTaskListUsingPost(
+        taskListRequest: TaskListRequest,
+    ): CancelablePromise<BaseResponse_Page_DistributedJudgeTaskRecord_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/list',
+            body: taskListRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取MQ运行时配置
+     * @returns BaseResponse_object_ OK
+     * @throws ApiError
+     */
+    public static getMqRuntimeConfigUsingGet(): CancelablePromise<BaseResponse_object_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/task/mq/config',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 更新MQ运行时配置
+     * @param configMap configMap
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static updateMqRuntimeConfigUsingPost(
+        configMap: any,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/mq/config',
+            body: configMap,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 重置MQ配置到默认值
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static resetMqConfigToDefaultUsingPost(): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/mq/config/reset',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 清理已完成任务
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static clearCompletedTasksUsingPost(): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/queue/clear-completed',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取队列配置
+     * @returns BaseResponse_TaskQueueConfig_ OK
+     * @throws ApiError
+     */
+    public static getTaskQueueConfigUsingGet(): CancelablePromise<BaseResponse_TaskQueueConfig_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/task/queue/config',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 更新队列配置
+     * @param config config
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static updateTaskQueueConfigUsingPost(
+        config: TaskQueueConfig,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/queue/config',
+            body: config,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 暂停任务队列
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static pauseTaskQueueUsingPost(): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/queue/pause',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 恢复任务队列
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static resumeTaskQueueUsingPost(): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/queue/resume',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取任务队列统计数据
+     * @returns BaseResponse_TaskQueueStats_ OK
+     * @throws ApiError
+     */
+    public static getTaskQueueStatsUsingGet(): CancelablePromise<BaseResponse_TaskQueueStats_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/distributed/task/queue/stats',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 重试任务
+     * @param taskOperationRequest taskOperationRequest
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static retryTaskUsingPost(
+        taskOperationRequest: TaskOperationRequest,
+    ): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/distributed/task/retry',
+            body: taskOperationRequest,
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
      * 获取临时文件访问链接
      * @param key key
      * @returns BaseResponse_string_ OK
@@ -1971,6 +3213,39 @@ export class Service {
             formData: {
                 'file': file,
             },
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 获取迁移指导
+     * @returns BaseResponse_string_ OK
+     * @throws ApiError
+     */
+    public static getMigrationGuideUsingGet(): CancelablePromise<BaseResponse_string_> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/migration/guide',
+            errors: {
+                401: `Unauthorized`,
+                403: `Forbidden`,
+                404: `Not Found`,
+            },
+        });
+    }
+    /**
+     * 扫描@AuthCheck使用情况
+     * @returns BaseResponse_string_ OK
+     * @returns any Created
+     * @throws ApiError
+     */
+    public static scanAuthCheckUsageUsingPost(): CancelablePromise<BaseResponse_string_ | any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/migration/scan',
             errors: {
                 401: `Unauthorized`,
                 403: `Forbidden`,
@@ -2149,12 +3424,15 @@ export class Service {
         sortOrder?: string,
         startTime?: string,
         targetType?: string,
-        format: string = 'excel',
-    ): CancelablePromise<BaseResponse_string_> {
+        format: string = 'csv',
+        targetName?: string,
+    ): CancelablePromise<Blob> {
         return __request(OpenAPI, {
+            responseType: 'blob',
             method: 'GET',
             url: '/api/permission/log/export',
             query: {
+                'targetName': targetName,
                 'current': current,
                 'endTime': endTime,
                 'operationResult': operationResult,
@@ -2203,11 +3481,13 @@ export class Service {
         sortOrder?: string,
         startTime?: string,
         targetType?: string,
+        targetName?: string,
     ): CancelablePromise<BaseResponse_Map_string_object_> {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/permission/log/list',
             query: {
+                'targetName': targetName,
                 'current': current,
                 'endTime': endTime,
                 'operationResult': operationResult,
@@ -2384,7 +3664,7 @@ export class Service {
      */
     public static batchUpdateUserRolesUsingPost(
         request: BatchRoleUpdateRequest,
-    ): CancelablePromise<BaseResponse_string_ | any> {
+    ): CancelablePromise<{code?: number; message?: string; data?: {succeeded: string[]; failed: {userId: string; reason: string}[]}}> {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/api/permission/user/batch-role',
@@ -2443,7 +3723,7 @@ export class Service {
      * @throws ApiError
      */
     public static getUserPermissionsUsingGet(
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_UserPermissionVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -2467,7 +3747,7 @@ export class Service {
      * @throws ApiError
      */
     public static updateUserRoleUsingPut(
-        userId: number,
+        userId: number | string,
         request: UserRoleUpdateRequest,
     ): CancelablePromise<BaseResponse_string_ | any> {
         return __request(OpenAPI, {
@@ -2596,7 +3876,7 @@ export class Service {
      * @throws ApiError
      */
     public static getPostVoByIdUsingGet(
-        id?: number,
+        id?: number | string,
     ): CancelablePromise<BaseResponse_PostVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -2656,7 +3936,7 @@ export class Service {
      * @throws ApiError
      */
     public static getCommentUsingGet(
-        postId?: number,
+        postId?: number | string,
     ): CancelablePromise<BaseResponse_List_PostCommentVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -2705,27 +3985,6 @@ export class Service {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/api/post/my/list/page/vo',
-            body: postQueryRequest,
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
-     * 分页搜索帖子(ES查询)
-     * @param postQueryRequest postQueryRequest
-     * @returns BaseResponse_Page_PostVO_ OK
-     * @returns any Created
-     * @throws ApiError
-     */
-    public static searchPostVoByPageUsingPost(
-        postQueryRequest: PostQueryRequest,
-    ): CancelablePromise<BaseResponse_Page_PostVO_ | any> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/post/search/page/vo',
             body: postQueryRequest,
             errors: {
                 401: `Unauthorized`,
@@ -2916,7 +4175,7 @@ export class Service {
      * @throws ApiError
      */
     public static addQuestionToSetUsingPost(
-        questionId: number,
+        questionId: number | string,
         setId: number,
         sortOrder: number,
     ): CancelablePromise<BaseResponse_boolean_ | any> {
@@ -2943,7 +4202,7 @@ export class Service {
      * @throws ApiError
      */
     public static deleteProblemSetUsingPost(
-        id: number,
+        id: number | string,
     ): CancelablePromise<BaseResponse_boolean_ | any> {
         return __request(OpenAPI, {
             method: 'POST',
@@ -2965,7 +4224,7 @@ export class Service {
      * @throws ApiError
      */
     public static getProblemSetVoUsingGet(
-        id: number,
+        id: number | string,
     ): CancelablePromise<BaseResponse_ProblemSetVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3075,7 +4334,7 @@ export class Service {
      * @throws ApiError
      */
     public static removeQuestionFromSetUsingPost(
-        questionId: number,
+        questionId: number | string,
         setId: number,
     ): CancelablePromise<BaseResponse_boolean_ | any> {
         return __request(OpenAPI, {
@@ -3124,7 +4383,7 @@ export class Service {
      */
     public static updateQuestionOrderUsingPost(
         newOrder: number,
-        questionId: number,
+        questionId: number | string,
         setId: number,
     ): CancelablePromise<BaseResponse_boolean_ | any> {
         return __request(OpenAPI, {
@@ -3185,27 +4444,6 @@ export class Service {
         });
     }
     /**
-     * 新增用户已经解决的题目
-     * @param questionSolve questionSolve
-     * @returns BaseResponse_boolean_ OK
-     * @returns any Created
-     * @throws ApiError
-     */
-    public static createQuestionSolveUsingPost(
-        questionSolve: QuestionSolve,
-    ): CancelablePromise<BaseResponse_boolean_ | any> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/question/createQuestionSolve',
-            body: questionSolve,
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
      * 删除题目
      * @param deleteRequest deleteRequest
      * @returns BaseResponse_boolean_ OK
@@ -3255,7 +4493,7 @@ export class Service {
      * @throws ApiError
      */
     public static getQuestionByIdUsingGet(
-        id?: number,
+        id?: number | string,
     ): CancelablePromise<BaseResponse_Question_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3271,35 +4509,13 @@ export class Service {
         });
     }
     /**
-     * 获取用户个人数据
-     * @param questionId questionId
-     * @returns BaseResponse_Question_ OK
-     * @throws ApiError
-     */
-    public static getQuestionByIdUsingGet1(
-        questionId?: number,
-    ): CancelablePromise<BaseResponse_Question_> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/question/get/id',
-            query: {
-                'questionId': questionId,
-            },
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
      * 根据id获取题目详情(脱敏)
      * @param id id
      * @returns BaseResponse_QuestionVO_ OK
      * @throws ApiError
      */
     public static getQuestionVoByIdUsingGet(
-        id?: number,
+        id?: number | string,
     ): CancelablePromise<BaseResponse_QuestionVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3359,7 +4575,7 @@ export class Service {
      * @throws ApiError
      */
     public static getQuestionAnswerUsingGet(
-        questionId?: number,
+        questionId?: number | string,
     ): CancelablePromise<BaseResponse_string_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3381,7 +4597,7 @@ export class Service {
      * @throws ApiError
      */
     public static getQuestionCommentUsingGet(
-        questionId?: number,
+        questionId?: number | string,
     ): CancelablePromise<BaseResponse_List_QuestionCommentVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3497,28 +4713,6 @@ export class Service {
         });
     }
     /**
-     * 获取用户题目提交数据
-     * @param questionSubmitId questionSubmitId
-     * @returns BaseResponse_QuestionSubmit_ OK
-     * @throws ApiError
-     */
-    public static getQuestionSubmitByIdUsingGet(
-        questionSubmitId?: number,
-    ): CancelablePromise<BaseResponse_QuestionSubmit_> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/question/question_submit/get/id',
-            query: {
-                'questionSubmitId': questionSubmitId,
-            },
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
      * 分页获取题目提交列表
      * @param questionSubmitQueryRequest questionSubmitQueryRequest
      * @returns BaseResponse_Page_QuestionSubmitVO_ OK
@@ -3553,29 +4747,6 @@ export class Service {
             method: 'POST',
             url: '/api/question/question_submit/run',
             body: questionRunRequest,
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
-     * 更新题目通过率
-     * @param questionId questionId
-     * @returns BaseResponse_boolean_ OK
-     * @returns any Created
-     * @throws ApiError
-     */
-    public static updateQuestionByIdUsingPost(
-        questionId?: number,
-    ): CancelablePromise<BaseResponse_boolean_ | any> {
-        return __request(OpenAPI, {
-            method: 'POST',
-            url: '/api/question/question_submit/updateAccepted',
-            query: {
-                'questionId': questionId,
-            },
             errors: {
                 401: `Unauthorized`,
                 403: `Forbidden`,
@@ -3654,7 +4825,7 @@ export class Service {
      * @throws ApiError
      */
     public static getRatingHistoryUsingGet(
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_List_UserRatingHistoryVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3787,7 +4958,7 @@ export class Service {
      * @throws ApiError
      */
     public static getUserRatingRankUsingGet(
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_int_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3833,7 +5004,7 @@ export class Service {
      * @throws ApiError
      */
     public static getRecentRatingChangesUsingGet(
-        userId: number,
+        userId: number | string,
         limit: number = 10,
     ): CancelablePromise<BaseResponse_List_UserRatingHistoryVO_> {
         return __request(OpenAPI, {
@@ -3875,7 +5046,7 @@ export class Service {
      * @throws ApiError
      */
     public static getUserRatingStatsUsingGet(
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_Map_string_object_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3897,7 +5068,7 @@ export class Service {
      * @throws ApiError
      */
     public static getUserRatingUsingGet(
-        userId: number,
+        userId: number | string,
     ): CancelablePromise<BaseResponse_UserRatingVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -3905,22 +5076,6 @@ export class Service {
             path: {
                 'userId': userId,
             },
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
-     * 设置公众号菜单
-     * @returns string OK
-     * @throws ApiError
-     */
-    public static setMenuUsingGet(): CancelablePromise<string> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/setMenu',
             errors: {
                 401: `Unauthorized`,
                 403: `Forbidden`,
@@ -3998,7 +5153,7 @@ export class Service {
      * @throws ApiError
      */
     public static getUserByIdUsingGet(
-        id?: number,
+        id?: number | string,
     ): CancelablePromise<BaseResponse_User_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -4036,7 +5191,7 @@ export class Service {
      * @throws ApiError
      */
     public static getUserVoByIdUsingGet(
-        id?: number,
+        id?: number | string,
     ): CancelablePromise<BaseResponse_UserVO_> {
         return __request(OpenAPI, {
             method: 'GET',
@@ -4131,29 +5286,6 @@ export class Service {
         });
     }
     /**
-     * @deprecated
-     * 用户登录（微信开放平台
-     * @param code code
-     * @returns BaseResponse_LoginUserVO_ OK
-     * @throws ApiError
-     */
-    public static userLoginByWxOpenUsingGet(
-        code: string,
-    ): CancelablePromise<BaseResponse_LoginUserVO_> {
-        return __request(OpenAPI, {
-            method: 'GET',
-            url: '/api/user/login/wx_open',
-            query: {
-                'code': code,
-            },
-            errors: {
-                401: `Unauthorized`,
-                403: `Forbidden`,
-                404: `Not Found`,
-            },
-        });
-    }
-    /**
      * 邮箱登录
      * @param mailRequest mailRequest
      * @returns BaseResponse_LoginUserVO_ OK
@@ -4220,12 +5352,14 @@ export class Service {
      */
     public static sendMailCodeUsingGet(
         mail: string,
+        purpose: 'login' | 'register' | 'reset' = 'login',
     ): CancelablePromise<BaseResponse_string_> {
         return __request(OpenAPI, {
             method: 'GET',
             url: '/api/user/sendMailCode',
             query: {
                 'mail': mail,
+                'purpose': purpose,
             },
             errors: {
                 401: `Unauthorized`,
